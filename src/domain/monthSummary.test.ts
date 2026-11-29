@@ -169,10 +169,7 @@ describe('monthSummary', () => {
     const r = monthSummary({
       salaryCents: 1_000_000,
       recurring: [],
-      plans: [
-        plan,
-        { ...plan, id: 'p2', active: false, concept: 'pausa' },
-      ],
+      plans: [plan, { ...plan, id: 'p2', active: false, concept: 'pausa' }],
       txs: [],
       month: '2026-11',
       categories: [],
