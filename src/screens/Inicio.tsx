@@ -73,6 +73,7 @@ export function Inicio() {
         plans,
         txs: finance.transactions,
         month: monthKey(today),
+        categories: finance.categories,
       })
       level = summaryWaterLevel(
         settings?.monthly_income_cents ?? null,
