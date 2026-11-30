@@ -70,6 +70,32 @@ export function planProgress(
   }
 }
 
+/**
+ * Número de cargo (1…meses) que compromete `month` (YYYY-MM), o `null`.
+ * Un plan inactivo (terminado o en pausa, como una hipoteca por nómina)
+ * solo compromete el mes si ya tiene ahí un movimiento ligado.
+ */
+export function commitmentChargeInMonth(
+  plan: InstallmentPlan,
+  txs: Transaction[],
+  month: string,
+): number | null {
+  if (plan.deleted_at !== null) return null
+  for (let n = 1; n <= plan.months; n++) {
+    const d = chargeDate(plan, n).slice(0, 7)
+    if (d > month) return null
+    if (d !== month) continue
+    const hasLinked = txs.some(
+      (t) =>
+        t.deleted_at === null &&
+        t.installment_plan_id === plan.id &&
+        t.date.slice(0, 7) === month,
+    )
+    return plan.active || hasLinked ? n : null
+  }
+  return null
+}
+
 /** Σ `monthly_cents` de los planes vivos (activos o ya terminados) con un cargo en `month` (YYYY-MM). */
 export function monthlyCommitmentCents(
   plans: InstallmentPlan[],
@@ -78,25 +104,8 @@ export function monthlyCommitmentCents(
 ): number {
   let total = 0
   for (const p of plans) {
-    if (p.deleted_at !== null) continue
-    // Un plan inactivo (terminado o en pausa, como una hipoteca por nómina)
-    // solo compromete el mes si ya tiene ahí un movimiento ligado.
-    const hasLinked = () =>
-      txs.some(
-        (t) =>
-          t.deleted_at === null &&
-          t.installment_plan_id === p.id &&
-          t.date.slice(0, 7) === month,
-      )
-    for (let n = 1; n <= p.months; n++) {
-      const d = chargeDate(p, n)
-      if (d.slice(0, 7) === month) {
-        if (!p.active && !hasLinked()) break
-        total += p.monthly_cents
-        break
-      }
-      if (d.slice(0, 7) > month) break
-    }
+    if (commitmentChargeInMonth(p, txs, month) !== null)
+      total += p.monthly_cents
   }
   return total
 }

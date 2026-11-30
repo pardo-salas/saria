@@ -83,6 +83,7 @@ describe('monthSummary', () => {
       plans: [plan],
       txs: [],
       month: '2026-11',
+      categories: [],
     })
     expect(r.fixedCents).toBe(200000)
     expect(r.commitmentsCents).toBe(200000)
@@ -105,6 +106,7 @@ describe('monthSummary', () => {
       plans: [],
       txs: [],
       month: '2026-11',
+      categories: [],
     })
     // 2, 9, 16, 23 y 30 de noviembre.
     expect(r.fixedCents).toBe(5000)
@@ -124,8 +126,95 @@ describe('monthSummary', () => {
         tx({ id: '6', amount_cents: 32000, deleted_at: 'x' }),
       ],
       month: '2026-11',
+      categories: [],
     })
     expect(r.spentOutsideCents).toBe(1000)
     expect(r.leftCents).toBe(1_000_000 - 1000)
+  })
+
+  it('detalle de fijos: veces en el mes y cuántas pagadas', () => {
+    const r = monthSummary({
+      salaryCents: 1_000_000,
+      recurring: [
+        rec({ id: 'm', name: 'Renta', amount_cents: 100000 }),
+        rec({ id: 'n', name: 'Luz', amount_cents: 30000 }),
+        rec({
+          id: 'q',
+          name: 'Ahorro',
+          frequency: 'semimonthly',
+          day_of_month: 1,
+          second_day_of_month: 15,
+          amount_cents: 40000,
+        }),
+      ],
+      plans: [],
+      txs: [
+        tx({ id: '1', recurring_id: 'm', amount_cents: 100000 }),
+        tx({ id: '2', recurring_id: 'q', amount_cents: 40000 }),
+        tx({ id: '3', recurring_id: 'n', deleted_at: 'x' }),
+        tx({ id: '4', recurring_id: 'n', date: '2026-10-10' }),
+      ],
+      month: '2026-11',
+      categories: [],
+    })
+    expect(r.fixedItems).toEqual([
+      { id: 'm', name: 'Renta', cents: 100000, occurrences: 1, paid: 1 },
+      { id: 'q', name: 'Ahorro', cents: 80000, occurrences: 2, paid: 1 },
+      { id: 'n', name: 'Luz', cents: 30000, occurrences: 1, paid: 0 },
+    ])
+    expect(r.fixedCents).toBe(210000)
+  })
+
+  it('detalle de compras a meses: número de cargo del mes', () => {
+    const r = monthSummary({
+      salaryCents: 1_000_000,
+      recurring: [],
+      plans: [plan, { ...plan, id: 'p2', active: false, concept: 'pausa' }],
+      txs: [],
+      month: '2026-11',
+      categories: [],
+    })
+    expect(r.commitmentItems).toEqual([
+      { id: 'p1', concept: 'x', cents: 200000, chargeNumber: 2, months: 10 },
+    ])
+  })
+
+  it('gastado por categoría con los mismos filtros que el total', () => {
+    const cat = {
+      id: 'c1',
+      user_id: 'u',
+      created_at: '',
+      updated_at: '',
+      deleted_at: null,
+      name: 'Comida',
+      kind: 'expense' as const,
+      icon: null,
+      color: '#f00',
+      monthly_limit_cents: null,
+      archived: false,
+      position: 0,
+    }
+    const r = monthSummary({
+      salaryCents: 1_000_000,
+      recurring: [],
+      plans: [],
+      txs: [
+        tx({ id: '1', category_id: 'c1', amount_cents: 1000 }),
+        tx({ id: '2', category_id: 'c1', amount_cents: 2000 }),
+        tx({ id: '3', amount_cents: 500 }),
+        tx({ id: '4', category_id: 'c1', recurring_id: 'r', amount_cents: 9 }),
+        tx({ id: '5', category_id: 'c1', deleted_at: 'x', amount_cents: 9 }),
+      ],
+      month: '2026-11',
+      categories: [cat],
+    })
+    expect(r.spentByCategory).toEqual([
+      { categoryId: 'c1', name: 'Comida', color: '#f00', cents: 3000 },
+      { categoryId: null, name: 'Sin categoría', color: null, cents: 500 },
+    ])
+    const sum = (xs: { cents: number }[]) => xs.reduce((a, b) => a + b.cents, 0)
+    expect(sum(r.spentByCategory)).toBe(r.spentOutsideCents)
+    expect(sum(r.fixedItems)).toBe(r.fixedCents)
+    expect(sum(r.commitmentItems)).toBe(r.commitmentsCents)
   })
 })

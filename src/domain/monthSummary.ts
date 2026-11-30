@@ -1,14 +1,35 @@
 // Resumen del mes: sueldo − gastos fijos − compras a meses − gastado fuera.
 
 import type {
+  Category,
   InstallmentPlan,
   RecurringPayment,
   Transaction,
 } from '../db/schema'
 import type { WaterLevel } from './balances'
-import { monthlyCommitmentCents } from './installments'
+import { spendingByCategory, type CategorySpending } from './charts'
+import { commitmentChargeInMonth } from './installments'
 import { sumCents } from './money'
 import { nextOccurrence } from './recurring'
+
+/** Un pago fijo del mes: `cents` = monto × veces que cae en el mes. */
+export interface FixedItem {
+  id: string
+  name: string
+  cents: number
+  occurrences: number
+  /** Movimientos vivos del mes ligados al pago, con tope en `occurrences`. */
+  paid: number
+}
+
+/** Una compra a meses que compromete el mes con su cargo `chargeNumber` de `months`. */
+export interface CommitmentItem {
+  id: string
+  concept: string
+  cents: number
+  chargeNumber: number
+  months: number
+}
 
 export interface MonthSummary {
   fixedCents: number
@@ -16,7 +37,14 @@ export interface MonthSummary {
   availableCents: number
   spentOutsideCents: number
   leftCents: number
+  /** Detalle de cada total; cada lista suma exactamente su total. */
+  fixedItems: FixedItem[]
+  commitmentItems: CommitmentItem[]
+  spentByCategory: CategorySpending[]
 }
+
+const byCentsDesc = <T extends { cents: number }>(a: T, b: T) =>
+  b.cents - a.cents
 
 // Tope por pago (uno diario da ~31 ocurrencias en un mes).
 const MAX_OCURRENCIAS = 62
@@ -48,27 +76,53 @@ export function monthSummary(input: {
   plans: InstallmentPlan[]
   txs: Transaction[]
   month: string
+  categories: Category[]
 }): MonthSummary {
-  const { salaryCents, recurring, plans, txs, month } = input
-  const fixedCents = sumCents(
-    recurring
-      .filter((p) => p.active && p.deleted_at === null && p.kind === 'expense')
-      .map((p) => p.amount_cents * occurrencesInMonth(p, month)),
+  const { salaryCents, recurring, plans, txs, month, categories } = input
+  const monthTxs = txs.filter(
+    (t) => t.deleted_at === null && t.date.slice(0, 7) === month,
   )
-  const livePlans = plans.filter((p) => p.deleted_at === null)
-  const commitmentsCents = monthlyCommitmentCents(livePlans, txs, month)
-  const spentOutsideCents = sumCents(
-    txs
-      .filter(
-        (t) =>
-          t.deleted_at === null &&
-          t.kind === 'expense' &&
-          t.date.slice(0, 7) === month &&
-          t.recurring_id === null &&
-          t.installment_plan_id === null,
-      )
-      .map((t) => t.amount_cents),
+
+  const fixedItems: FixedItem[] = []
+  for (const p of recurring) {
+    if (!p.active || p.deleted_at !== null || p.kind !== 'expense') continue
+    const occurrences = occurrencesInMonth(p, month)
+    if (occurrences === 0) continue
+    const linked = monthTxs.filter((t) => t.recurring_id === p.id).length
+    fixedItems.push({
+      id: p.id,
+      name: p.name,
+      cents: p.amount_cents * occurrences,
+      occurrences,
+      paid: Math.min(linked, occurrences),
+    })
+  }
+  fixedItems.sort(byCentsDesc)
+
+  const commitmentItems: CommitmentItem[] = []
+  for (const p of plans) {
+    const n = commitmentChargeInMonth(p, txs, month)
+    if (n === null) continue
+    commitmentItems.push({
+      id: p.id,
+      concept: p.concept,
+      cents: p.monthly_cents,
+      chargeNumber: n,
+      months: p.months,
+    })
+  }
+  commitmentItems.sort(byCentsDesc)
+
+  const spentTxs = monthTxs.filter(
+    (t) =>
+      t.kind === 'expense' &&
+      t.recurring_id === null &&
+      t.installment_plan_id === null,
   )
+
+  const fixedCents = sumCents(fixedItems.map((i) => i.cents))
+  const commitmentsCents = sumCents(commitmentItems.map((i) => i.cents))
+  const spentOutsideCents = sumCents(spentTxs.map((t) => t.amount_cents))
   const availableCents = salaryCents - fixedCents - commitmentsCents
   return {
     fixedCents,
@@ -76,6 +130,9 @@ export function monthSummary(input: {
     availableCents,
     spentOutsideCents,
     leftCents: availableCents - spentOutsideCents,
+    fixedItems,
+    commitmentItems,
+    spentByCategory: spendingByCategory(spentTxs, categories, month),
   }
 }
 
