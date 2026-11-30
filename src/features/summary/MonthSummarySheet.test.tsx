@@ -31,7 +31,7 @@ describe('MonthSummarySheet', () => {
       />,
     )
     const fijos = screen.getByRole('button', { name: /Gastos fijos/ })
-    expect(screen.queryByText('Renta')).not.toBeInTheDocument()
+    expect(screen.getByText('Renta')).not.toBeVisible()
 
     await user.click(fijos)
     expect(fijos).toHaveAttribute('aria-expanded', 'true')
@@ -39,10 +39,41 @@ describe('MonthSummarySheet', () => {
     expect(screen.getByText('1 de 2')).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: /Compras a meses/ }))
-    expect(screen.queryByText('Renta')).not.toBeInTheDocument()
+    expect(screen.getByText('Renta')).not.toBeVisible()
     expect(screen.getByText('Nada este mes')).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: /Gastado/ }))
     expect(screen.getByText('Comida')).toBeInTheDocument()
+  })
+
+  it('al cerrar y reabrir la hoja, todas las secciones vuelven cerradas', async () => {
+    const user = userEvent.setup()
+    const props = {
+      onClose: () => {},
+      salaryCents: 1_000_000,
+      summary,
+    }
+    const { rerender } = render(<MonthSummarySheet open {...props} />)
+    await user.click(screen.getByRole('button', { name: /Gastos fijos/ }))
+    rerender(<MonthSummarySheet open={false} {...props} />)
+    rerender(<MonthSummarySheet open {...props} />)
+    expect(
+      screen.getByRole('button', { name: /Gastos fijos/ }),
+    ).toHaveAttribute('aria-expanded', 'false')
+  })
+
+  it('cada botón controla una lista que existe aunque esté cerrada', () => {
+    render(
+      <MonthSummarySheet
+        open
+        onClose={() => {}}
+        salaryCents={1_000_000}
+        summary={summary}
+      />,
+    )
+    const fijos = screen.getByRole('button', { name: /Gastos fijos/ })
+    const id = fijos.getAttribute('aria-controls')!
+    expect(document.getElementById(id)).not.toBeNull()
+    expect(document.getElementById(id)).not.toBeVisible()
   })
 })

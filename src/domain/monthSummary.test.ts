@@ -217,4 +217,23 @@ describe('monthSummary', () => {
     expect(sum(r.fixedItems)).toBe(r.fixedCents)
     expect(sum(r.commitmentItems)).toBe(r.commitmentsCents)
   })
+
+  it('montos iguales se ordenan por nombre', () => {
+    const r = monthSummary({
+      salaryCents: 1_000_000,
+      recurring: [
+        rec({ id: 'z', name: 'Zumba', amount_cents: 500 }),
+        rec({ id: 'a', name: 'Agua', amount_cents: 500 }),
+      ],
+      plans: [
+        { ...plan, id: 'p2', concept: 'Tele' },
+        { ...plan, id: 'p3', concept: 'Bici' },
+      ],
+      txs: [],
+      month: '2026-11',
+      categories: [],
+    })
+    expect(r.fixedItems.map((i) => i.name)).toEqual(['Agua', 'Zumba'])
+    expect(r.commitmentItems.map((i) => i.concept)).toEqual(['Bici', 'Tele'])
+  })
 })
