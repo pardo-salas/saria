@@ -43,8 +43,11 @@ export interface MonthSummary {
   spentByCategory: CategorySpending[]
 }
 
-const byCentsDesc = <T extends { cents: number }>(a: T, b: T) =>
-  b.cents - a.cents
+/** De mayor a menor; los montos iguales, por nombre, para un orden estable. */
+const byCentsDesc =
+  <T extends { cents: number }>(name: (x: T) => string) =>
+  (a: T, b: T) =>
+    b.cents - a.cents || name(a).localeCompare(name(b), 'es')
 
 // Tope por pago (uno diario da ~31 ocurrencias en un mes).
 const MAX_OCURRENCIAS = 62
@@ -97,7 +100,7 @@ export function monthSummary(input: {
       paid: Math.min(linked, occurrences),
     })
   }
-  fixedItems.sort(byCentsDesc)
+  fixedItems.sort(byCentsDesc((i) => i.name))
 
   const commitmentItems: CommitmentItem[] = []
   for (const p of plans) {
@@ -111,7 +114,7 @@ export function monthSummary(input: {
       months: p.months,
     })
   }
-  commitmentItems.sort(byCentsDesc)
+  commitmentItems.sort(byCentsDesc((i) => i.concept))
 
   const spentTxs = monthTxs.filter(
     (t) =>

@@ -65,18 +65,17 @@ function ExpandableRow({
           {label}
           <span
             aria-hidden
-            className={`inline-block text-xs transition-transform duration-150 ${open ? 'rotate-180' : ''}`}
+            className={`inline-block text-xs transition-transform duration-150 motion-reduce:transition-none ${open ? 'rotate-180' : ''}`}
           >
             ▾
           </span>
         </span>
         <Amount cents={cents} minus />
       </button>
-      {open && (
-        <ul id={detailId} className="mb-2 space-y-2 pl-3 text-sm">
-          {children}
-        </ul>
-      )}
+      {/* Siempre en el DOM para que `aria-controls` apunte a algo real. */}
+      <ul id={detailId} hidden={!open} className="mb-2 space-y-2 pl-3 text-sm">
+        {children}
+      </ul>
     </div>
   )
 }
@@ -129,6 +128,9 @@ export function MonthSummarySheet({
   summary: MonthSummary
 }) {
   const [section, setSection] = useState<Section | null>(null)
+  // La hoja sigue montada en Inicio: al cerrarla se pliega todo, para que
+  // vuelva a abrir limpia (ajuste de estado durante el render, sin efecto).
+  if (!open && section !== null) setSection(null)
   const toggle = (s: Section) => () =>
     setSection((cur) => (cur === s ? null : s))
   const maxSpent = summary.spentByCategory[0]?.cents ?? 0
