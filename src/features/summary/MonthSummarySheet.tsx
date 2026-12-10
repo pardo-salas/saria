@@ -3,12 +3,20 @@ import type { MonthSummary } from '@/domain/monthSummary'
 import { formatCents } from '@/domain/money'
 import { Sheet } from '@/ui/Sheet'
 
-type Section = 'fixed' | 'commitments' | 'spent'
+type Section = 'extra' | 'fixed' | 'commitments' | 'spent'
 
-function Amount({ cents, minus }: { cents: number; minus?: boolean }) {
+function Amount({
+  cents,
+  minus,
+  plus,
+}: {
+  cents: number
+  minus?: boolean
+  plus?: boolean
+}) {
   return (
     <span className={`text-right cifras ${cents < 0 ? 'text-gasto' : ''}`}>
-      {minus ? '−' : ''}
+      {minus ? '−' : plus ? '+' : ''}
       {formatCents(cents)}
     </span>
   )
@@ -40,11 +48,13 @@ function ExpandableRow({
   id,
   label,
   cents,
+  plus,
   open,
   onToggle,
   children,
 }: {
   id: Section
+  plus?: boolean
   label: string
   cents: number
   open: boolean
@@ -70,7 +80,7 @@ function ExpandableRow({
             ▾
           </span>
         </span>
-        <Amount cents={cents} minus />
+        <Amount cents={cents} minus={!plus} plus={plus} />
       </button>
       {/* Siempre en el DOM para que `aria-controls` apunte a algo real. */}
       <ul id={detailId} hidden={!open} className="mb-2 space-y-2 pl-3 text-sm">
@@ -139,6 +149,26 @@ export function MonthSummarySheet({
     <Sheet open={open} onClose={onClose} title="Tu mes">
       <div className="divide-y divide-superficie-2">
         <Row label="Sueldo" cents={salaryCents} />
+        <ExpandableRow
+          id="extra"
+          label="Ingresos extra"
+          cents={summary.extraIncomeCents}
+          plus
+          open={section === 'extra'}
+          onToggle={toggle('extra')}
+        >
+          {summary.extraIncomeByCategory.length === 0 ? (
+            <Empty />
+          ) : (
+            summary.extraIncomeByCategory.map((c) => (
+              <DetailItem
+                key={c.categoryId ?? 'none'}
+                label={c.name}
+                cents={c.cents}
+              />
+            ))
+          )}
+        </ExpandableRow>
         <ExpandableRow
           id="fixed"
           label="Gastos fijos"
@@ -216,7 +246,8 @@ export function MonthSummarySheet({
       </div>
       <p className="mt-3 text-sm text-texto-suave">
         Los gastos fijos y las compras a meses se descuentan completos del
-        sueldo, aunque aún no se paguen.
+        sueldo, aunque aún no se paguen. Los ingresos de la categoría Salario no
+        se suman aparte; ya cuentan en el sueldo.
       </p>
     </Sheet>
   )

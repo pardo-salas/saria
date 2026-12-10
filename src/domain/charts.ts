@@ -18,10 +18,20 @@ export function spendingByCategory(
   categories: Category[],
   month: string,
 ): CategorySpending[] {
+  return categoryTotals(txs, categories, month, 'expense')
+}
+
+/** Movimientos de `kind` del mes por categoría, de mayor a menor. Sin categoría aparte. */
+export function categoryTotals(
+  txs: Transaction[],
+  categories: Category[],
+  month: string,
+  kind: Transaction['kind'],
+): CategorySpending[] {
   const byId = new Map(categories.map((c) => [c.id, c]))
   const groups = new Map<string | null, number[]>()
   for (const t of txs) {
-    if (t.kind !== 'expense' || monthKey(t.date) !== month) continue
+    if (t.kind !== kind || monthKey(t.date) !== month) continue
     const id =
       t.category_id !== null && byId.has(t.category_id) ? t.category_id : null
     const list = groups.get(id)

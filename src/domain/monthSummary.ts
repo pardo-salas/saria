@@ -1,4 +1,4 @@
-// Resumen del mes: sueldo − gastos fijos − compras a meses − gastado fuera.
+// Resumen del mes: sueldo + ingresos extra − gastos fijos − compras a meses − gastado fuera.
 
 import type {
   Category,
@@ -7,10 +7,15 @@ import type {
   Transaction,
 } from '../db/schema'
 import type { WaterLevel } from './balances'
-import { spendingByCategory, type CategorySpending } from './charts'
+import {
+  categoryTotals,
+  spendingByCategory,
+  type CategorySpending,
+} from './charts'
 import { commitmentChargeInMonth } from './installments'
 import { sumCents } from './money'
 import { nextOccurrence } from './recurring'
+import { normalizeText } from './search'
 
 /** Un pago fijo del mes: `cents` = monto × veces que cae en el mes. */
 export interface FixedItem {
@@ -32,6 +37,8 @@ export interface CommitmentItem {
 }
 
 export interface MonthSummary {
+  /** Ingresos del mes fuera de la categoría Salario (ya contada en el sueldo). */
+  extraIncomeCents: number
   fixedCents: number
   commitmentsCents: number
   availableCents: number
@@ -41,6 +48,7 @@ export interface MonthSummary {
   fixedItems: FixedItem[]
   commitmentItems: CommitmentItem[]
   spentByCategory: CategorySpending[]
+  extraIncomeByCategory: CategorySpending[]
 }
 
 /** De mayor a menor; los montos iguales, por nombre, para un orden estable. */
@@ -123,11 +131,25 @@ export function monthSummary(input: {
       t.installment_plan_id === null,
   )
 
+  const salaryIds = new Set(
+    categories
+      .filter((c) => normalizeText(c.name) === 'salario')
+      .map((c) => c.id),
+  )
+  const extraTxs = monthTxs.filter(
+    (t) =>
+      t.kind === 'income' &&
+      (t.category_id === null || !salaryIds.has(t.category_id)),
+  )
+
   const fixedCents = sumCents(fixedItems.map((i) => i.cents))
   const commitmentsCents = sumCents(commitmentItems.map((i) => i.cents))
   const spentOutsideCents = sumCents(spentTxs.map((t) => t.amount_cents))
-  const availableCents = salaryCents - fixedCents - commitmentsCents
+  const extraIncomeCents = sumCents(extraTxs.map((t) => t.amount_cents))
+  const availableCents =
+    salaryCents + extraIncomeCents - fixedCents - commitmentsCents
   return {
+    extraIncomeCents,
     fixedCents,
     commitmentsCents,
     availableCents,
@@ -136,6 +158,12 @@ export function monthSummary(input: {
     fixedItems,
     commitmentItems,
     spentByCategory: spendingByCategory(spentTxs, categories, month),
+    extraIncomeByCategory: categoryTotals(
+      extraTxs,
+      categories,
+      month,
+      'income',
+    ),
   }
 }
 
