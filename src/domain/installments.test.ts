@@ -105,6 +105,25 @@ describe('chargeDate y próximo cargo', () => {
     expect(chargeDate(p, 12)).toBe('2027-01-31')
   })
 
+  it('con día de corte: primer corte desde la compra y luego cada corte', () => {
+    // Compra antes del corte: entra en el corte de ese mes.
+    const antes = plan({ purchase_date: '2026-12-03' })
+    expect(chargeDate(antes, 1, 5)).toBe('2026-12-05')
+    expect(chargeDate(antes, 2, 5)).toBe('2027-01-05')
+    // El mismo día del corte entra en ese corte.
+    expect(chargeDate(plan({ purchase_date: '2026-12-05' }), 1, 5)).toBe(
+      '2026-12-05',
+    )
+    // Después del corte: pasa al del mes siguiente.
+    const despues = plan({ purchase_date: '2026-12-06' })
+    expect(chargeDate(despues, 1, 5)).toBe('2027-01-05')
+    // Corte 31: acotado al fin de mes sin perder el día en los siguientes.
+    const fin = plan({ purchase_date: '2027-02-10' })
+    expect(chargeDate(fin, 1, 31)).toBe('2027-02-28')
+    expect(chargeDate(fin, 2, 31)).toBe('2027-03-31')
+    expect(planProgress(fin, [], 31).endDate).toBe('2027-11-30')
+  })
+
   it('próximo cargo = cargo pagados + 1', () => {
     const p = plan({ purchase_date: '2026-09-11', paid_months: 3, months: 4 })
     expect(planProgress(p, []).nextChargeDate).toBe('2027-01-11')

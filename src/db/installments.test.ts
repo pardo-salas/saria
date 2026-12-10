@@ -77,6 +77,35 @@ describe('runInstallments', () => {
     )
   })
 
+  it('con tarjeta con corte: cobra en el corte y reubica los cargos viejos', async () => {
+    const { db, repo, ops } = await setup()
+    const acc = await repo.put('accounts', {
+      name: 'Tarjeta',
+      type: 'credit',
+      institution: null,
+      color: null,
+      icon: null,
+      initial_balance_cents: 0,
+      include_in_total: true,
+      archived: false,
+      position: 0,
+      credit_limit_cents: 5000000,
+      statement_day: null,
+      due_day: null,
+      yield_rate: null,
+      yield_cap_cents: null,
+      yield_rate_over_cap: null,
+    })
+    await repo.put('installment_plans', { ...base, account_id: acc.id })
+    // Sin corte: 11-oct y 11-nov.
+    expect(await ops.runInstallments(USER, '2026-11-23')).toBe(2)
+    // Con corte el 20: compra 11-sep → cortes 20-sep, 20-oct, 20-nov.
+    await repo.put('accounts', { ...acc, statement_day: 20 })
+    expect(await ops.runInstallments(USER, '2026-11-23')).toBe(1)
+    const dates = (await db.transactions.toArray()).map((t) => t.date).sort()
+    expect(dates).toEqual(['2026-09-20', '2026-10-20', '2026-11-20'])
+  })
+
   it('omite planes sin cuenta, inactivos o borrados', async () => {
     const { db, repo, ops } = await setup()
     await repo.put('installment_plans', { ...base, account_id: null })

@@ -1,6 +1,7 @@
 // Resumen del mes: sueldo + ingresos extra − gastos fijos − compras a meses − gastado fuera.
 
 import type {
+  Account,
   Category,
   InstallmentPlan,
   RecurringPayment,
@@ -12,7 +13,7 @@ import {
   spendingByCategory,
   type CategorySpending,
 } from './charts'
-import { commitmentChargeInMonth } from './installments'
+import { commitmentChargeInMonth, planCutDay } from './installments'
 import { sumCents } from './money'
 import { nextOccurrence } from './recurring'
 import { normalizeText } from './search'
@@ -88,8 +89,11 @@ export function monthSummary(input: {
   txs: Transaction[]
   month: string
   categories: Category[]
+  /** Para el día de corte de cada compra a meses. */
+  accounts?: ReadonlyMap<string, Account>
 }): MonthSummary {
-  const { salaryCents, recurring, plans, txs, month, categories } = input
+  const { salaryCents, recurring, plans, txs, month, categories, accounts } =
+    input
   const monthTxs = txs.filter(
     (t) => t.deleted_at === null && t.date.slice(0, 7) === month,
   )
@@ -112,7 +116,7 @@ export function monthSummary(input: {
 
   const commitmentItems: CommitmentItem[] = []
   for (const p of plans) {
-    const n = commitmentChargeInMonth(p, txs, month)
+    const n = commitmentChargeInMonth(p, txs, month, planCutDay(p, accounts))
     if (n === null) continue
     commitmentItems.push({
       id: p.id,
