@@ -129,7 +129,8 @@ describe('monthSummary', () => {
       categories: [],
     })
     expect(r.spentOutsideCents).toBe(1000)
-    expect(r.leftCents).toBe(1_000_000 - 1000)
+    // El ingreso sin categoría es ingreso extra: suma.
+    expect(r.leftCents).toBe(1_000_000 + 16000 - 1000)
   })
 
   it('detalle de fijos: veces en el mes y cuántas pagadas', () => {
@@ -235,5 +236,54 @@ describe('monthSummary', () => {
     })
     expect(r.fixedItems.map((i) => i.name)).toEqual(['Agua', 'Zumba'])
     expect(r.commitmentItems.map((i) => i.concept)).toEqual(['Bici', 'Tele'])
+  })
+
+  it('ingresos extra: todo menos Salario, suben lo disponible', () => {
+    const base = {
+      user_id: 'u',
+      created_at: '',
+      updated_at: '',
+      deleted_at: null,
+      kind: 'income' as const,
+      icon: null,
+      monthly_limit_cents: null,
+      archived: false,
+      position: 0,
+    }
+    const interes = { ...base, id: 'ci', name: 'Interés', color: '#0f0' }
+    const salario = { ...base, id: 'cs', name: 'SALÁRIO', color: null }
+    const inc = (over: Partial<Transaction>) => tx({ kind: 'income', ...over })
+    const r = monthSummary({
+      salaryCents: 2_000_000,
+      recurring: [rec({ id: 'a', amount_cents: 100000 })],
+      plans: [],
+      txs: [
+        inc({ id: '1', category_id: 'ci', amount_cents: 5000 }),
+        inc({ id: '2', amount_cents: 1000 }),
+        inc({ id: '3', category_id: 'cs', amount_cents: 900000 }),
+        inc({
+          id: '4',
+          category_id: 'ci',
+          deleted_at: 'x',
+          amount_cents: 7000,
+        }),
+        inc({
+          id: '5',
+          category_id: 'ci',
+          date: '2026-10-30',
+          amount_cents: 3000,
+        }),
+        tx({ id: '6', amount_cents: 2000 }),
+      ],
+      month: '2026-11',
+      categories: [interes, salario],
+    })
+    expect(r.extraIncomeCents).toBe(6000)
+    expect(r.extraIncomeByCategory).toEqual([
+      { categoryId: 'ci', name: 'Interés', color: '#0f0', cents: 5000 },
+      { categoryId: null, name: 'Sin categoría', color: null, cents: 1000 },
+    ])
+    expect(r.availableCents).toBe(2_000_000 + 6000 - 100000)
+    expect(r.leftCents).toBe(2_000_000 + 6000 - 100000 - 2000)
   })
 })

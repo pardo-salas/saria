@@ -4,11 +4,15 @@ import type { MonthSummary } from '@/domain/monthSummary'
 import { MonthSummarySheet } from './MonthSummarySheet'
 
 const summary: MonthSummary = {
+  extraIncomeCents: 64700,
+  extraIncomeByCategory: [
+    { categoryId: 'c2', name: 'Transferencia', color: null, cents: 64700 },
+  ],
   fixedCents: 180000,
   commitmentsCents: 0,
-  availableCents: 820000,
+  availableCents: 884700,
   spentOutsideCents: 3000,
-  leftCents: 817000,
+  leftCents: 881700,
   fixedItems: [
     { id: 'a', name: 'Renta', cents: 100000, occurrences: 1, paid: 1 },
     { id: 'b', name: 'Ahorro', cents: 80000, occurrences: 2, paid: 1 },
@@ -32,6 +36,10 @@ describe('MonthSummarySheet', () => {
     )
     const fijos = screen.getByRole('button', { name: /Gastos fijos/ })
     expect(screen.getByText('Renta')).not.toBeVisible()
+
+    await user.click(screen.getByRole('button', { name: /Ingresos extra/ }))
+    expect(screen.getByText('Transferencia')).toBeVisible()
+    expect(screen.getByText('+$647.00')).toBeInTheDocument()
 
     await user.click(fijos)
     expect(fijos).toHaveAttribute('aria-expanded', 'true')
