@@ -1,4 +1,4 @@
-import type { Account, Category, Transaction, Transfer } from '../db/schema'
+import type { Category, Transaction, Transfer } from '../db/schema'
 
 /** Categorías activas del tipo dado, las más usadas primero (§6.1). */
 export function categoriesByUsage(
@@ -20,31 +20,6 @@ export function categoriesByUsage(
         a.position - b.position ||
         a.name.localeCompare(b.name, 'es'),
     )
-}
-
-/**
- * Cuenta por defecto del registro rápido: la del movimiento o transferencia
- * (cuenta de origen) más reciente por `created_at`, ignorando cuentas
- * archivadas o inexistentes. Si no hay, la primera activa por `position`.
- */
-export function defaultAccountId(
-  accounts: Account[],
-  txs: Transaction[],
-  transfers: Transfer[],
-): string | null {
-  const active = new Map(
-    accounts.filter((a) => !a.archived).map((a) => [a.id, a]),
-  )
-  const candidates = [
-    ...txs.map((t) => ({ at: t.created_at, id: t.account_id })),
-    ...transfers.map((t) => ({ at: t.created_at, id: t.from_account_id })),
-  ].sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0))
-
-  const recent = candidates.find((c) => active.has(c.id))
-  if (recent) return recent.id
-
-  const first = [...active.values()].sort((a, b) => a.position - b.position)[0]
-  return first ? first.id : null
 }
 
 export function isAccountInUse(

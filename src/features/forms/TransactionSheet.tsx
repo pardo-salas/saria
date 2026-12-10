@@ -2,7 +2,7 @@ import { useRef, useState } from 'react'
 import { useFinance, useToday } from '../../db/queries'
 import { repo } from '../../db/repo'
 import type { Transaction } from '../../db/schema'
-import { categoriesByUsage, defaultAccountId } from '../../domain/usage'
+import { categoriesByUsage } from '../../domain/usage'
 import { validateTransaction } from '../../domain/validate'
 import { AmountInput } from '../../ui/AmountInput'
 import { Button } from '../../ui/Button'
@@ -79,7 +79,6 @@ function TransactionForm({
   const [accountId, setAccountId] = useState<string | null>(
     source?.account_id ?? null,
   )
-  const [accountTouched, setAccountTouched] = useState(false)
   const [categoryId, setCategoryId] = useState<string | null>(
     source?.category_id ?? null,
   )
@@ -89,16 +88,7 @@ function TransactionForm({
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [busy, setBusy] = useState(false)
 
-  // Sin cuenta elegida se propone la de uso más reciente.
-  const shownAccountId =
-    accountId ??
-    (accountTouched || !finance
-      ? null
-      : defaultAccountId(
-          finance.accounts,
-          finance.transactions,
-          finance.transfers,
-        ))
+  const shownAccountId = accountId
 
   const accounts = selectableAccounts(finance?.accounts ?? [], [
     transaction?.account_id,
@@ -211,10 +201,7 @@ function TransactionForm({
       <AccountPicker
         accounts={accounts}
         value={shownAccountId}
-        onChange={(id) => {
-          setAccountTouched(true)
-          setAccountId(id)
-        }}
+        onChange={setAccountId}
         error={errors.account_id}
       />
       <DateField value={date} onChange={setDate} error={errors.date} />
