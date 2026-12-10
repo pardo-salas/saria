@@ -3,7 +3,11 @@ import { Link } from 'react-router'
 import { useFinance, useLiveRows, useToday } from '@/db/queries'
 import type { InstallmentPlan } from '@/db/schema'
 import { formatShortDate, monthKey } from '@/domain/dates'
-import { monthlyCommitmentCents, planProgress } from '@/domain/installments'
+import {
+  monthlyCommitmentCents,
+  planCutDay,
+  planProgress,
+} from '@/domain/installments'
 import { formatCents, sumCents } from '@/domain/money'
 import { InstallmentDetail } from '@/features/installments/InstallmentDetail'
 import { InstallmentSheet } from '@/features/installments/InstallmentSheet'
@@ -31,14 +35,23 @@ export function ComprasAMeses() {
   const [creating, setCreating] = useState(false)
 
   const txs = finance?.transactions ?? []
-  const rows = (plans ?? []).map((p) => ({ plan: p, ...planProgress(p, txs) }))
+  const accounts = finance?.lookups.accounts
+  const rows = (plans ?? []).map((p) => ({
+    plan: p,
+    ...planProgress(p, txs, planCutDay(p, accounts)),
+  }))
   rows.sort(
     (a, b) =>
       Number(b.plan.active) - Number(a.plan.active) ||
       (a.nextChargeDate ?? '9999').localeCompare(b.nextChargeDate ?? '9999') ||
       a.plan.concept.localeCompare(b.plan.concept),
   )
-  const commitment = monthlyCommitmentCents(plans ?? [], txs, monthKey(today))
+  const commitment = monthlyCommitmentCents(
+    plans ?? [],
+    txs,
+    monthKey(today),
+    accounts,
+  )
   const pending = sumCents(rows.map((r) => r.remainingCents))
   // Si se edita desde el detalle, se muestra la versión viva de la compra.
   const live = (p: InstallmentPlan | null) =>

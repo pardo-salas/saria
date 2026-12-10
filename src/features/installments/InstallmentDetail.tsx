@@ -31,7 +31,11 @@ export function InstallmentDetail({
   const account = plan.account_id
     ? finance?.lookups.accounts.get(plan.account_id)
     : undefined
-  const progress = planProgress(plan, finance?.transactions ?? [])
+  const progress = planProgress(
+    plan,
+    finance?.transactions ?? [],
+    account?.statement_day ?? null,
+  )
 
   return (
     <Sheet open={open} onClose={onClose} title={plan.concept}>

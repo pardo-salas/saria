@@ -1,6 +1,7 @@
 // Generación de los cargos mensuales de las compras a meses. Los IDs son
 // deterministas (plan + número de cargo): repetir la corrida, o hacerla en dos
-// dispositivos, no duplica movimientos.
+// dispositivos, no duplica movimientos. Con tarjeta con día de corte, los
+// cargos caen en el corte (ver `chargeDate`).
 
 import {
   chargeDate,
@@ -9,47 +10,63 @@ import {
 } from '../domain/installments'
 import { db as appDb, type SariaDB } from './dexie'
 import { repo as appRepo, type Repo } from './repo'
-import type { InstallmentPlan, SyncedRow } from './schema'
+import type { SyncedRow } from './schema'
 
-function stripMeta(p: InstallmentPlan) {
-  const rest: Partial<InstallmentPlan> = { ...p }
+function stripMeta<T extends SyncedRow>(
+  row: T,
+): Omit<T, keyof SyncedRow> & { id: string } {
+  const rest: Partial<T> = { ...row }
   delete rest.user_id
   delete rest.created_at
   delete rest.updated_at
   delete rest.deleted_at
-  return rest as Omit<InstallmentPlan, keyof SyncedRow> & { id: string }
+  return rest as Omit<T, keyof SyncedRow> & { id: string }
 }
 
 export function createInstallmentOps(db: SariaDB, repo: Repo) {
-  /** Crea los cargos con fecha <= hoy; devuelve cuántos movimientos nuevos. */
+  /**
+   * Crea los cargos con fecha <= hoy y lleva a su fecha correcta los cargos
+   * automáticos ya creados (p. ej. los de antes de usar el día de corte, o
+   * tras cambiar el corte de la tarjeta); devuelve cuántos movimientos nuevos.
+   */
   async function runInstallments(
     userId: string,
     today: string,
   ): Promise<number> {
     const plans = (await db.installment_plans.toArray()).filter(
       (p) =>
-        p.user_id === userId &&
-        p.deleted_at === null &&
-        p.active &&
-        p.account_id !== null,
+        p.user_id === userId && p.deleted_at === null && p.account_id !== null,
     )
     let created = 0
     for (const p of plans) {
-      const numbers: number[] = []
-      for (let n = p.paid_months + 1; n <= p.months; n++) {
-        if (chargeDate(p, n) > today) break
-        numbers.push(n)
-      }
+      const account = await db.accounts.get(p.account_id!)
+      const cutDay = account?.statement_day ?? null
+      const date = (n: number) => chargeDate(p, n, cutDay)
+
+      // Los cargos automáticos son los n > paid_months.
+      const all: number[] = []
+      for (let n = p.paid_months + 1; n <= p.months; n++) all.push(n)
+      const numbers = p.active ? all.filter((n) => date(n) <= today) : []
       // crypto.subtle no puede correr dentro de una transacción de Dexie.
       const ids = await Promise.all(
-        numbers.map((n) => chargeTransactionId(p.id, n)),
+        all.map((n) => chargeTransactionId(p.id, n)),
       )
+      const idOf = new Map(all.map((n, i) => [n, ids[i]!]))
+
       await db.transaction(
         'rw',
         db.transactions,
         db.installment_plans,
         db.outbox,
         async () => {
+          // Primero se reubican los cargos automáticos con fecha vieja.
+          for (const n of all) {
+            const tx = await db.transactions.get(idOf.get(n)!)
+            if (!tx || tx.deleted_at !== null || tx.date === date(n)) continue
+            await repo.put('transactions', { ...stripMeta(tx), date: date(n) })
+          }
+          if (!p.active) return
+
           // Meses que ya tienen un cargo ligado al plan (p. ej. un movimiento
           // re-etiquetado desde un pago habitual): no se cobra otra vez.
           const linkedMonths = new Set(
@@ -62,16 +79,16 @@ export function createInstallmentOps(db: SariaDB, repo: Repo) {
                 .toArray()
             ).map((t) => t.date.slice(0, 7)),
           )
-          for (let i = 0; i < numbers.length; i++) {
+          for (const n of numbers) {
+            const id = idOf.get(n)!
             // Si otro dispositivo ya la creó (o se borró), no se vuelve a escribir.
-            if (await db.transactions.get(ids[i]!)) continue
-            if (linkedMonths.has(chargeDate(p, numbers[i]!).slice(0, 7)))
-              continue
+            if (await db.transactions.get(id)) continue
+            if (linkedMonths.has(date(n).slice(0, 7))) continue
             await repo.put('transactions', {
-              id: ids[i]!,
+              id,
               kind: 'expense',
               amount_cents: p.monthly_cents,
-              date: chargeDate(p, numbers[i]!),
+              date: date(n),
               account_id: p.account_id!,
               category_id: p.category_id,
               note: null,

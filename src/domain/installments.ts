@@ -1,6 +1,6 @@
 // Compras a meses: avance, fechas de cargo y compromiso mensual (fórmulas del Excel).
 
-import type { InstallmentPlan, Transaction } from '../db/schema'
+import type { Account, InstallmentPlan, Transaction } from '../db/schema'
 import { clamped } from './recurring'
 import { SARIA_NAMESPACE } from './seedCategories'
 import { uuidV5 } from './uuid'
@@ -16,9 +16,32 @@ export function addMonths(date: string, n: number): string {
   )
 }
 
-/** Fecha del cargo n-ésimo (n = 1…meses). */
-export function chargeDate(plan: InstallmentPlan, n: number): string {
-  return addMonths(plan.purchase_date, n)
+/** Día de corte de la tarjeta del plan, o `null` si la cuenta no tiene. */
+export function planCutDay(
+  plan: InstallmentPlan,
+  accounts?: ReadonlyMap<string, Account>,
+): number | null {
+  if (plan.account_id === null || !accounts) return null
+  return accounts.get(plan.account_id)?.statement_day ?? null
+}
+
+/**
+ * Fecha del cargo n-ésimo (n = 1…meses). Con día de corte, el cargo 1 cae en
+ * el primer corte desde la compra (una compra del mismo día del corte entra en
+ * ese corte) y los siguientes en los cortes de cada mes. Sin día de corte,
+ * cae en la fecha de compra + n meses.
+ */
+export function chargeDate(
+  plan: Pick<InstallmentPlan, 'purchase_date'>,
+  n: number,
+  cutDay: number | null = null,
+): string {
+  if (cutDay === null) return addMonths(plan.purchase_date, n)
+  const y = Number(plan.purchase_date.slice(0, 4))
+  const m = Number(plan.purchase_date.slice(5, 7))
+  const offset = plan.purchase_date <= clamped(y, m, cutDay) ? 0 : 1
+  const total = y * 12 + (m - 1) + offset + n - 1
+  return clamped(Math.floor(total / 12), (total % 12) + 1, cutDay)
 }
 
 /** ID del movimiento del cargo n: igual en cualquier dispositivo. */
@@ -52,6 +75,7 @@ export function paidCount(plan: InstallmentPlan, txs: Transaction[]): number {
 export function planProgress(
   plan: InstallmentPlan,
   txs: Transaction[],
+  cutDay: number | null = null,
 ): PlanProgress {
   const paid = paidCount(plan, txs)
   const remaining = Math.max(0, plan.months - paid)
@@ -65,8 +89,9 @@ export function planProgress(
     costPerMonthCents,
     accumulatedCents,
     remainingCents: plan.total_cents - accumulatedCents,
-    endDate: addMonths(plan.purchase_date, plan.months),
-    nextChargeDate: remaining === 0 ? null : chargeDate(plan, paid + 1),
+    endDate: chargeDate(plan, plan.months, cutDay),
+    nextChargeDate:
+      remaining === 0 ? null : chargeDate(plan, paid + 1, cutDay),
   }
 }
 
@@ -79,10 +104,11 @@ export function commitmentChargeInMonth(
   plan: InstallmentPlan,
   txs: Transaction[],
   month: string,
+  cutDay: number | null = null,
 ): number | null {
   if (plan.deleted_at !== null) return null
   for (let n = 1; n <= plan.months; n++) {
-    const d = chargeDate(plan, n).slice(0, 7)
+    const d = chargeDate(plan, n, cutDay).slice(0, 7)
     if (d > month) return null
     if (d !== month) continue
     const hasLinked = txs.some(
@@ -101,10 +127,11 @@ export function monthlyCommitmentCents(
   plans: InstallmentPlan[],
   txs: Transaction[],
   month: string,
+  accounts?: ReadonlyMap<string, Account>,
 ): number {
   let total = 0
   for (const p of plans) {
-    if (commitmentChargeInMonth(p, txs, month) !== null)
+    if (commitmentChargeInMonth(p, txs, month, planCutDay(p, accounts)) !== null)
       total += p.monthly_cents
   }
   return total
