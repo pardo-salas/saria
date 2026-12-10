@@ -5,7 +5,7 @@ import type { Category, Transaction } from '@/db/schema'
 import type { IconName } from '@/domain/catalog'
 import { formatDayLabel } from '@/domain/dates'
 import { formatCents } from '@/domain/money'
-import { categoriesByUsage, defaultAccountId } from '@/domain/usage'
+import { categoriesByUsage } from '@/domain/usage'
 import { validateTransaction, validateTransfer } from '@/domain/validate'
 import { AccountSheet } from '@/features/forms/AccountSheet'
 import {
@@ -117,14 +117,8 @@ function QuickForm({
   const inFlight = useRef(false)
   const amountRef = useRef<HTMLInputElement>(null)
 
-  const defaultAccount = finance
-    ? defaultAccountId(
-        finance.accounts,
-        finance.transactions,
-        finance.transfers,
-      )
-    : null
-  const shownAccount = account ?? defaultAccount
+  // Solo la cuenta de contexto (detalle de cuenta); fuera de ahí, ninguna.
+  const shownAccount = account
   const accounts = selectableAccounts(finance?.accounts ?? [], [shownAccount])
   const accountName = accounts.find((a) => a.id === shownAccount)?.name
 
@@ -136,11 +130,7 @@ function QuickForm({
     note: '',
   })
   const [transferErrors, setTransferErrors] = useState<TransferErrors>({})
-  const [fromTouched, setFromTouched] = useState(false)
-  const shownTransfer: TransferValue =
-    !fromTouched && transfer.from_account_id === null
-      ? { ...transfer, from_account_id: defaultAccount }
-      : transfer
+  const shownTransfer = transfer
 
   async function persist(
     action: () => Promise<{ undo(): Promise<void> }>,
@@ -295,10 +285,7 @@ function QuickForm({
         >
           <TransferFields
             value={shownTransfer}
-            onChange={(next) => {
-              setFromTouched(true)
-              setTransfer(next)
-            }}
+            onChange={setTransfer}
             errors={transferErrors}
             // eslint-disable-next-line jsx-a11y/no-autofocus -- el monto es lo primero que se captura
             autoFocus

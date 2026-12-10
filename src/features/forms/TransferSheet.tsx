@@ -2,7 +2,6 @@ import { useRef, useState } from 'react'
 import { useFinance, useToday } from '../../db/queries'
 import { repo } from '../../db/repo'
 import type { Transfer } from '../../db/schema'
-import { defaultAccountId } from '../../domain/usage'
 import { validateTransfer } from '../../domain/validate'
 import { AmountInput } from '../../ui/AmountInput'
 import { Button } from '../../ui/Button'
@@ -128,20 +127,7 @@ function TransferForm({
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [busy, setBusy] = useState(false)
 
-  // Sin elegir nada, "De" arranca con la cuenta de la última transferencia o movimiento.
-  const defaultFrom =
-    transfer || !finance
-      ? null
-      : defaultAccountId(
-          finance.accounts,
-          finance.transactions,
-          finance.transfers,
-        )
-  const [fromTouched, setFromTouched] = useState(false)
-  const shown: TransferValue =
-    !fromTouched && value.from_account_id === null
-      ? { ...value, from_account_id: defaultFrom }
-      : value
+  const shown = value
 
   const inFlight = useRef(false)
 
@@ -200,14 +186,7 @@ function TransferForm({
         save()
       }}
     >
-      <TransferFields
-        value={shown}
-        onChange={(next) => {
-          setFromTouched(true)
-          setValue(next)
-        }}
-        errors={errors}
-      />
+      <TransferFields value={shown} onChange={setValue} errors={errors} />
       {confirmDelete ? (
         <ConfirmStep
           message="¿Borrar esta transferencia?"

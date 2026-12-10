@@ -18,10 +18,10 @@ beforeEach(async () => {
   )
 })
 
-function renderSheet(onClose = () => {}) {
+function renderSheet(accountId?: string) {
   render(
     <Providers>
-      <QuickAddSheet open onClose={onClose} />
+      <QuickAddSheet open onClose={() => {}} accountId={accountId} />
     </Providers>,
   )
 }
@@ -34,7 +34,7 @@ describe('QuickAddSheet', () => {
 
   it('escribir el monto y tocar Comida guarda el gasto y permite deshacer', async () => {
     const user = userEvent.setup()
-    renderSheet()
+    renderSheet('a1')
     await user.type(screen.getByLabelText('Monto'), '185.50')
     await user.click(await screen.findByRole('button', { name: /en Comida$/ }))
     await waitFor(async () => expect(await db.transactions.count()).toBe(1))
@@ -51,9 +51,18 @@ describe('QuickAddSheet', () => {
     )
   })
 
-  it('un doble clic rápido guarda un solo movimiento', async () => {
+  it('sin cuenta de contexto no preselecciona ninguna y no guarda', async () => {
     const user = userEvent.setup()
     renderSheet()
+    await user.type(screen.getByLabelText('Monto'), '50')
+    await user.click(await screen.findByRole('button', { name: /en Comida$/ }))
+    await new Promise((r) => setTimeout(r, 50))
+    expect(await db.transactions.count()).toBe(0)
+  })
+
+  it('un doble clic rápido guarda un solo movimiento', async () => {
+    const user = userEvent.setup()
+    renderSheet('a1')
     await user.type(screen.getByLabelText('Monto'), '50')
     await user.dblClick(
       await screen.findByRole('button', { name: /en Comida$/ }),
@@ -66,7 +75,7 @@ describe('QuickAddSheet', () => {
   it('la pestaña Transferir guarda una transferencia', async () => {
     await db.accounts.put(acct({ id: 'a2', name: 'Banco', position: 1 }))
     const user = userEvent.setup()
-    renderSheet()
+    renderSheet('a1')
     await user.click(screen.getByRole('radio', { name: 'Transferir' }))
     await user.type(screen.getByLabelText('Monto'), '500')
     const banco = await screen.findAllByRole('radio', { name: 'Banco' })
