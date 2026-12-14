@@ -1,6 +1,7 @@
 import type { InstallmentPlan, Transaction } from '../db/schema'
 import {
   chargeDate,
+  groupInstallmentsByCard,
   monthlyCommitmentCents,
   pendingInstallmentsByAccount,
   planProgress,
@@ -182,5 +183,25 @@ describe('pendingInstallmentsByAccount', () => {
     const m = pendingInstallmentsByAccount(plans, txs)
     expect(m.get('a1')).toBe(60000 + 20000)
     expect(m.has('a2')).toBe(false)
+  })
+})
+
+describe('groupInstallmentsByCard', () => {
+  it('agrupa por tarjeta, deja sin tarjeta al final y no cuenta terminadas', () => {
+    const txs: Transaction[] = []
+    const rows = [
+      plan({ id: 'a', paid_months: 4 }), // pagado 40,000 · faltan 60,000
+      plan({ id: 'n', account_id: null }),
+      plan({ id: 'b', account_id: 'a2' }),
+      plan({ id: 'c', paid_months: 2, active: false }), // en pausa: no ocupa
+      plan({ id: 'f', paid_months: 10, active: false }), // terminado
+    ].map((p) => ({ plan: p, ...planProgress(p, txs) }))
+    const groups = groupInstallmentsByCard(rows)
+    expect(groups.map((g) => g.accountId)).toEqual(['a1', 'a2', null])
+    const [a1] = groups
+    expect(a1.rows.map((r) => r.plan.id)).toEqual(['a', 'c', 'f'])
+    expect(a1.paidCents).toBe(40000 + 20000)
+    expect(a1.remainingCents).toBe(60000 + 80000)
+    expect(a1.occupiedCents).toBe(60000)
   })
 })
