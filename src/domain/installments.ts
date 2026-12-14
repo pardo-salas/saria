@@ -90,8 +90,7 @@ export function planProgress(
     accumulatedCents,
     remainingCents: plan.total_cents - accumulatedCents,
     endDate: chargeDate(plan, plan.months, cutDay),
-    nextChargeDate:
-      remaining === 0 ? null : chargeDate(plan, paid + 1, cutDay),
+    nextChargeDate: remaining === 0 ? null : chargeDate(plan, paid + 1, cutDay),
   }
 }
 
@@ -131,7 +130,9 @@ export function monthlyCommitmentCents(
 ): number {
   let total = 0
   for (const p of plans) {
-    if (commitmentChargeInMonth(p, txs, month, planCutDay(p, accounts)) !== null)
+    if (
+      commitmentChargeInMonth(p, txs, month, planCutDay(p, accounts)) !== null
+    )
       total += p.monthly_cents
   }
   return total
@@ -153,4 +154,56 @@ export function pendingInstallmentsByAccount(
       out.set(p.account_id, (out.get(p.account_id) ?? 0) + remainingCents)
   }
   return out
+}
+
+export interface CardInstallmentsGroup<R> {
+  /** Cuenta de las compras; `null` = compras sin tarjeta. */
+  accountId: string | null
+  rows: R[]
+  /** Pagado de las compras sin terminar. */
+  paidCents: number
+  /** Lo que falta por pagar de esas compras. */
+  remainingCents: number
+  /** Lo que ocupan de la línea: lo que falta de las compras activas (las pausadas no ocupan). */
+  occupiedCents: number
+}
+
+/**
+ * Agrupa las compras por tarjeta, en el orden de la primera aparición de cada
+ * una en `rows`; las compras sin tarjeta van al final. Las terminadas no
+ * cuentan en el avance para no inflar lo pagado.
+ */
+export function groupInstallmentsByCard<
+  R extends {
+    plan: InstallmentPlan
+    accumulatedCents: number
+    remainingCents: number
+  },
+>(rows: R[]): CardInstallmentsGroup<R>[] {
+  const groups = new Map<string | null, CardInstallmentsGroup<R>>()
+  for (const r of rows) {
+    const id = r.plan.account_id
+    let g = groups.get(id)
+    if (!g) {
+      g = {
+        accountId: id,
+        rows: [],
+        paidCents: 0,
+        remainingCents: 0,
+        occupiedCents: 0,
+      }
+      groups.set(id, g)
+    }
+    g.rows.push(r)
+    if (r.remainingCents > 0) {
+      g.paidCents += r.accumulatedCents
+      g.remainingCents += r.remainingCents
+      if (r.plan.active) g.occupiedCents += r.remainingCents
+    }
+  }
+  const out = [...groups.values()]
+  return [
+    ...out.filter((g) => g.accountId !== null),
+    ...out.filter((g) => g.accountId === null),
+  ]
 }
