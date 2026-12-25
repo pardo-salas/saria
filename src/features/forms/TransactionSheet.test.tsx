@@ -39,6 +39,60 @@ describe('TransactionSheet', () => {
     })
   })
 
+  it('ingreso por saldo nuevo guarda la diferencia con categoría Interés', async () => {
+    await db.accounts.put(
+      acct({ id: 'a2', name: 'Nu', initial_balance_cents: 2_600_000 }),
+    )
+    await db.categories.put(cat({ id: 'c2', name: 'Interés', kind: 'income' }))
+    const user = userEvent.setup()
+    render(
+      <Providers>
+        <TransactionSheet
+          open
+          onClose={() => {}}
+          defaults={{ date: '2026-03-10' }}
+        />
+      </Providers>,
+    )
+    await user.click(await screen.findByRole('radio', { name: 'Ingreso' }))
+    await user.click(screen.getByRole('radio', { name: 'Saldo nuevo' }))
+    await user.click(screen.getByRole('radio', { name: 'Nu' }))
+    await user.type(
+      screen.getByLabelText('Saldo nuevo de la cuenta'),
+      '26009.15',
+    )
+    expect(screen.getByText('$9.15')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Guardar' }))
+    await waitFor(async () => expect(await db.transactions.count()).toBe(1))
+    expect((await db.transactions.toArray())[0]).toMatchObject({
+      kind: 'income',
+      amount_cents: 915,
+      account_id: 'a2',
+      category_id: 'c2',
+    })
+  })
+
+  it('ingreso por saldo nuevo menor al actual no guarda', async () => {
+    await db.accounts.put(
+      acct({ id: 'a2', name: 'Nu', initial_balance_cents: 2_600_000 }),
+    )
+    const user = userEvent.setup()
+    render(
+      <Providers>
+        <TransactionSheet open onClose={() => {}} />
+      </Providers>,
+    )
+    await user.click(await screen.findByRole('radio', { name: 'Ingreso' }))
+    await user.click(screen.getByRole('radio', { name: 'Saldo nuevo' }))
+    await user.click(screen.getByRole('radio', { name: 'Nu' }))
+    await user.type(screen.getByLabelText('Saldo nuevo de la cuenta'), '25000')
+    await user.click(screen.getByRole('button', { name: 'Guardar' }))
+    expect(
+      await screen.findByText('El saldo nuevo debe ser mayor al actual'),
+    ).toBeInTheDocument()
+    expect(await db.transactions.count()).toBe(0)
+  })
+
   it('sin monto muestra el error y no guarda', async () => {
     const user = userEvent.setup()
     render(
