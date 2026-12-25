@@ -5,6 +5,7 @@ import {
   monthlyCommitmentCents,
   monthlyCommitmentSplit,
   pendingInstallmentsByAccount,
+  planCharges,
   planProgress,
 } from './installments'
 
@@ -231,5 +232,47 @@ describe('groupInstallmentsByCard', () => {
     expect(a1.paidCents).toBe(40000 + 20000)
     expect(a1.remainingCents).toBe(60000 + 80000)
     expect(a1.occupiedCents).toBe(60000)
+  })
+})
+
+describe('planCharges', () => {
+  // Compra del 15 jul, 6 meses, sin corte: cargos 15 ago…15 ene.
+  const p = plan({ purchase_date: '2026-07-15', months: 6, paid_months: 1 })
+  const ids = new Map([2, 3, 4, 5, 6].map((n) => [n, `det-${n}`]))
+  const tx = (id: string, date: string, deleted: string | null = null) =>
+    ({
+      id,
+      date,
+      deleted_at: deleted,
+      installment_plan_id: 'p1',
+    }) as Transaction
+
+  it('asigna por id y por mes; lo que sobra es de más y el hueco falta', () => {
+    const { charges, extra } = planCharges(
+      p,
+      [
+        tx('det-2', '2026-10-02'), // id del cargo 2 (15 sep), pero en octubre
+        tx('libre', '2026-10-20'), // segundo en octubre: de más
+        tx('doble', '2026-10-01'), // octubre, el más antiguo: cargo 3
+        tx('borrado', '2026-11-15', '2026-11-16T00:00:00Z'),
+        { ...tx('ajeno', '2026-11-15'), installment_plan_id: 'otro' },
+      ],
+      '2026-12-24',
+      null,
+      ids,
+    )
+    expect(charges.map((c) => c.status)).toEqual([
+      'before',
+      'recorded',
+      'recorded',
+      'missing',
+      'missing',
+      'upcoming',
+    ])
+    expect(charges[1]).toMatchObject({ otherMonth: true })
+    expect(charges[2]!.tx?.id).toBe('doble')
+    expect(charges[2]!.otherMonth).toBe(false)
+    expect(charges[4]!.expectedDate).toBe('2026-12-15')
+    expect(extra.map((t) => t.id)).toEqual(['libre'])
   })
 })

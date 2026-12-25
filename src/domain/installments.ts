@@ -94,6 +94,84 @@ export function planProgress(
   }
 }
 
+export type ChargeStatus = 'before' | 'recorded' | 'missing' | 'upcoming'
+
+export interface PlanCharge {
+  n: number
+  expectedDate: string
+  status: ChargeStatus
+  /** Movimiento asignado al cargo (solo en `recorded`). */
+  tx: Transaction | null
+  /** El movimiento asignado cae en otro mes que el esperado. */
+  otherMonth: boolean
+}
+
+/**
+ * Cargos 1…meses de una compra con el movimiento que corresponde a cada uno.
+ * Los movimientos vivos ligados se asignan primero por su id determinista
+ * (`chargeIds`) y luego, en orden de fecha, al cargo libre de su mismo mes;
+ * los que sobran salen en `extra`. Los cargos n ≤ `paid_months` son de antes
+ * de Saria y no reciben movimiento.
+ */
+export function planCharges(
+  plan: InstallmentPlan,
+  txs: Transaction[],
+  today: string,
+  cutDay: number | null,
+  chargeIds: ReadonlyMap<number, string>,
+): { charges: PlanCharge[]; extra: Transaction[] } {
+  const linked = txs
+    .filter((t) => t.deleted_at === null && t.installment_plan_id === plan.id)
+    .sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id))
+  const byN = new Map<number, Transaction>()
+  const used = new Set<string>()
+  for (let n = plan.paid_months + 1; n <= plan.months; n++) {
+    const t = linked.find((x) => x.id === chargeIds.get(n))
+    if (t) {
+      byN.set(n, t)
+      used.add(t.id)
+    }
+  }
+  const dates = new Map<number, string>()
+  for (let n = 1; n <= plan.months; n++)
+    dates.set(n, chargeDate(plan, n, cutDay))
+  const extra: Transaction[] = []
+  for (const t of linked) {
+    if (used.has(t.id)) continue
+    let free: number | null = null
+    for (let n = plan.paid_months + 1; n <= plan.months; n++) {
+      if (!byN.has(n) && dates.get(n)!.slice(0, 7) === t.date.slice(0, 7)) {
+        free = n
+        break
+      }
+    }
+    if (free === null) extra.push(t)
+    else byN.set(free, t)
+  }
+  const charges: PlanCharge[] = []
+  for (let n = 1; n <= plan.months; n++) {
+    const expectedDate = dates.get(n)!
+    const tx = byN.get(n) ?? null
+    const status: ChargeStatus =
+      n <= plan.paid_months
+        ? 'before'
+        : tx
+          ? 'recorded'
+          : expectedDate <= today
+            ? 'missing'
+            : 'upcoming'
+    charges.push({
+      n,
+      expectedDate,
+      status,
+      tx,
+      otherMonth:
+        tx !== null && tx.date.slice(0, 7) !== expectedDate.slice(0, 7),
+    })
+  }
+  return { charges, extra }
+}
+
 /**
  * Número de cargo (1…meses) que compromete `month` (YYYY-MM), o `null`.
  * Un plan inactivo (terminado o en pausa, como una hipoteca por nómina)
