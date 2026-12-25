@@ -334,7 +334,9 @@ function QuickForm({
               }}
             />
           )}
-          {panel === 'date' && <DateField value={date} onChange={setDate} />}
+          {panel === 'date' && (
+            <DateField quick value={date} onChange={setDate} />
+          )}
           {panel === 'note' && (
             <TextField
               label="Nota"

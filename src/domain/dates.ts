@@ -87,7 +87,8 @@ export function formatMonth(month: string): string {
   return `${nombre.charAt(0).toUpperCase()}${nombre.slice(1)} ${y}`
 }
 
-function addDays(date: string, delta: number): string {
+/** Suma (o resta) días a una fecha YYYY-MM-DD. */
+export function addDays(date: string, delta: number): string {
   const [y, m, d] = date.split('-').map(Number)
   const dt = new Date(Date.UTC(y, m - 1, d + delta, 12))
   return dt.toISOString().slice(0, 10)

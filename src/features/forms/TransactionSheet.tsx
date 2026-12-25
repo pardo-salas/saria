@@ -282,7 +282,7 @@ function TransactionForm({
         onChange={setAccountId}
         error={errors.account_id}
       />
-      <DateField value={date} onChange={setDate} error={errors.date} />
+      <DateField quick value={date} onChange={setDate} error={errors.date} />
       <TextField
         label="Nota"
         value={note}

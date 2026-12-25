@@ -182,6 +182,7 @@ function InstallmentForm({
         onChange={setCategoryId}
       />
       <DateField
+        quick
         label="Fecha de compra"
         value={date}
         onChange={setDate}

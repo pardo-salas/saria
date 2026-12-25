@@ -110,7 +110,7 @@ function PayForm({
         onChange={setAccountId}
         error={errors.account}
       />
-      <DateField value={date} onChange={setDate} error={errors.date} />
+      <DateField quick value={date} onChange={setDate} error={errors.date} />
       <Button variant="primaria" type="submit" loading={busy}>
         Registrar pago
       </Button>
