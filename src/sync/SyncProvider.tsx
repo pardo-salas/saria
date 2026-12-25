@@ -12,7 +12,7 @@ import { useSessionContext } from '@/app/SessionProvider'
 import { getSupabase } from '@/auth/supabase'
 import { db } from '@/db/dexie'
 import { repo } from '@/db/repo'
-import { ensureCategoriesSeeded } from '@/db/seed'
+import { ensureCategoriesSeeded, ensureReembolsoCategory } from '@/db/seed'
 import { createSyncEngine, type SyncStatus } from './engine'
 
 const INTERVAL_MS = 60_000
@@ -53,9 +53,11 @@ export function SyncProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (userId === null) return
     const seed = () =>
-      ensureCategoriesSeeded(db, repo, userId).catch(() => {
-        // Si falla la siembra no se avisa: se reintenta en la siguiente sincronización.
-      })
+      ensureCategoriesSeeded(db, repo, userId)
+        .then(() => ensureReembolsoCategory(db, repo, userId))
+        .catch(() => {
+          // Si falla la siembra no se avisa: se reintenta en la siguiente sincronización.
+        })
 
     const supabase = getSupabase()
     if (supabase === null) {
