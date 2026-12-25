@@ -18,17 +18,14 @@ async function crearCuenta(
   await expect(sheet).toBeHidden()
 }
 
-async function abrirApp(page: Page) {
-  await seedSession(page)
+async function abrirApp(page: Page, opciones?: { vigente?: boolean }) {
+  await seedSession(page, opciones)
   await page.goto('/')
   await expect(page.getByRole('heading', { name: 'Hola, Brian' })).toBeVisible()
 }
 
-test('registra un gasto sin conexión en dos toques', async ({
-  page,
-  context,
-}) => {
-  await abrirApp(page)
+test('registra un gasto sin conexión', async ({ page, context }) => {
+  await abrirApp(page, { vigente: true })
   await page.evaluate(() => navigator.serviceWorker.ready)
   if (!(await page.evaluate(() => !!navigator.serviceWorker.controller))) {
     await page.reload()
@@ -45,9 +42,14 @@ test('registra un gasto sin conexión en dos toques', async ({
 
   await page.getByRole('button', { name: 'Registrar', exact: true }).click()
   await page.keyboard.type('185.50')
-  await page
+  // Fuera del detalle de una cuenta, el registro abre sin cuenta elegida.
+  const sheet = page.getByRole('dialog')
+  await sheet.getByRole('button', { name: /^Cuenta/ }).click()
+  await sheet.getByRole('radiogroup').getByText('Cartera').click()
+  await sheet
     .getByRole('button', { name: /^Guardar gasto de \$185\.50 en Comida/ })
     .click()
+  await expect(sheet).toBeHidden()
 
   await nav.getByRole('link', { name: 'Inicio', exact: true }).click()
   await expect(page.getByText('−$185.50').first()).toBeVisible()

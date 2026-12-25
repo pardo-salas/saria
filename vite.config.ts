@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { fileURLToPath, URL } from 'node:url'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
@@ -6,11 +7,19 @@ import { VitePWA } from 'vite-plugin-pwa'
 import { defineConfig } from 'vitest/config'
 import { manifest } from './pwa-manifest.ts'
 
+// VS Code abre la terminal en `c:` (minúscula) y Vite trataría `c:` y `C:` como
+// carpetas distintas: React quedaría duplicado y la app, en blanco.
+const root = fileURLToPath(new URL('.', import.meta.url)).replace(
+  /^[a-z]:/,
+  (drive) => drive.toUpperCase(),
+)
+
 const { version } = JSON.parse(
   readFileSync(new URL('./package.json', import.meta.url), 'utf8'),
 ) as { version: string }
 
 export default defineConfig({
+  root,
   plugins: [
     react(),
     tailwindcss(),
@@ -40,7 +49,7 @@ export default defineConfig({
     'import.meta.env.VITE_APP_VERSION': JSON.stringify(version),
   },
   resolve: {
-    alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
+    alias: { '@': join(root, 'src') },
   },
   test: {
     environment: 'jsdom',
