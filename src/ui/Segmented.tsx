@@ -1,7 +1,8 @@
 import { useId } from 'react'
 
 export interface SegmentedProps<T extends string> {
-  options: { value: T; label: string }[]
+  /** `name`: nombre accesible completo cuando `label` va abreviado. */
+  options: { value: T; label: string; name?: string }[]
   value: T
   onChange(value: T): void
   /** Nombre accesible del grupo. */
@@ -29,6 +30,7 @@ export function Segmented<T extends string>({
         >
           <input
             type="radio"
+            aria-label={option.name}
             name={name}
             value={option.value}
             checked={option.value === value}

@@ -1,14 +1,16 @@
 import { useState } from 'react'
 import { useLocation } from 'react-router'
 import { useFinance, useToday } from '@/db/queries'
-import {
-  formatDayLabel,
-  formatMonth,
-  monthKey,
-  shiftMonth,
-} from '@/domain/dates'
+import { formatDayLabel, monthKey } from '@/domain/dates'
 import { groupByDay, type FeedEntry } from '@/domain/feed'
 import { formatCents } from '@/domain/money'
+import {
+  changeMode,
+  periodFilter,
+  periodLabel,
+  shiftPeriod,
+  type Period,
+} from '@/domain/period'
 import {
   EMPTY_FILTERS,
   feedTotals,
@@ -18,6 +20,7 @@ import {
   type EntryKind,
   type FeedFilters,
 } from '@/domain/search'
+import { DateSheet } from '@/features/movimientos/DateSheet'
 import { FiltersSheet } from '@/features/movimientos/FiltersSheet'
 import { TransactionSheet } from '@/features/forms/TransactionSheet'
 import { TransferSheet } from '@/features/forms/TransferSheet'
@@ -26,12 +29,36 @@ import { Chip } from '@/ui/Chip'
 import { EmptyState } from '@/ui/EmptyState'
 import { FeedRow } from '@/ui/FeedRow'
 import { List } from '@/ui/List'
+import { Segmented } from '@/ui/Segmented'
 import { TabScreen } from './TabScreen'
 
-const KIND_LABEL: Record<EntryKind, string> = {
-  expense: 'Gasto',
-  income: 'Ingreso',
-  transfer: 'Transferencia',
+const KINDS: { value: EntryKind | 'all'; label: string; name?: string }[] = [
+  { value: 'all', label: 'Todos' },
+  { value: 'income', label: 'Ingresos' },
+  { value: 'expense', label: 'Gastos' },
+  { value: 'transfer', label: 'Transf.', name: 'Transferencias' },
+]
+
+const MODES: { value: Period['mode']; label: string }[] = [
+  { value: 'day', label: 'Día' },
+  { value: 'month', label: 'Mes' },
+  { value: 'year', label: 'Año' },
+  { value: 'range', label: 'Periodo' },
+  { value: 'all', label: 'Todo' },
+]
+
+const SHIFT_LABEL = {
+  day: { prev: 'Día anterior', next: 'Día siguiente' },
+  month: { prev: 'Mes anterior', next: 'Mes siguiente' },
+  year: { prev: 'Año anterior', next: 'Año siguiente' },
+}
+
+const EMPTY_TITLE: Record<Period['mode'], string> = {
+  day: 'No hay movimientos este día',
+  month: 'Aún no hay movimientos este mes',
+  year: 'No hay movimientos este año',
+  range: 'No hay movimientos en este periodo',
+  all: 'Aún no hay movimientos',
 }
 
 export function Movimientos() {
@@ -44,9 +71,14 @@ export function Movimientos() {
   } | null
   const [filters, setFilters] = useState<FeedFilters>({
     ...EMPTY_FILTERS,
-    month: initial?.month ?? monthKey(today),
     categoryIds: initial?.categoryId ? [initial.categoryId] : [],
   })
+  const [kind, setKind] = useState<EntryKind | 'all'>('all')
+  const [period, setPeriod] = useState<Period>({
+    mode: 'month',
+    month: initial?.month ?? monthKey(today),
+  })
+  const [picking, setPicking] = useState<'day' | 'range' | null>(null)
   const [pages, setPages] = useState({ key: '', extra: 0 })
   const [filtersOpen, setFiltersOpen] = useState(false)
   const [editing, setEditing] = useState<FeedEntry | null>(null)
@@ -54,14 +86,11 @@ export function Movimientos() {
   const searching = normalizeText(filters.text) !== ''
   const effective: FeedFilters = {
     ...filters,
-    range:
-      filters.range && filters.range.from && filters.range.to
-        ? filters.range
-        : null,
+    ...periodFilter(period),
+    kinds: kind === 'all' ? [] : [kind],
   }
   const key = JSON.stringify(effective)
   const extra = pages.key === key ? pages.extra : 0
-  const monthLocked = searching || effective.range !== null
 
   const filtered = finance
     ? filterFeed(finance.feed, effective, finance.lookups)
@@ -71,20 +100,9 @@ export function Movimientos() {
   const days = groupByDay(visible)
 
   const patch = (p: Partial<FeedFilters>) => setFilters((f) => ({ ...f, ...p }))
-  const clear = () =>
-    setFilters((f) => ({
-      ...EMPTY_FILTERS,
-      text: f.text,
-      month: f.month,
-    }))
+  const clear = () => setFilters((f) => ({ ...EMPTY_FILTERS, text: f.text }))
 
   const chips: { key: string; label: string; remove(): void }[] = []
-  for (const k of filters.kinds)
-    chips.push({
-      key: `kind-${k}`,
-      label: KIND_LABEL[k],
-      remove: () => patch({ kinds: filters.kinds.filter((x) => x !== k) }),
-    })
   for (const id of filters.accountIds)
     chips.push({
       key: `account-${id}`,
@@ -99,15 +117,15 @@ export function Movimientos() {
       remove: () =>
         patch({ categoryIds: filters.categoryIds.filter((x) => x !== id) }),
     })
-  if (effective.range)
-    chips.push({
-      key: 'range',
-      label: `${effective.range.from} a ${effective.range.to}`,
-      remove: () => patch({ range: null }),
-    })
-
   const navBtn =
-    'flex size-11 shrink-0 items-center justify-center rounded-full text-xl text-texto hover:bg-superficie-2 disabled:cursor-not-allowed disabled:opacity-40'
+    'flex size-11 shrink-0 items-center justify-center rounded-full text-3xl leading-none text-texto hover:bg-superficie-2 disabled:cursor-not-allowed disabled:opacity-40'
+
+  const shiftable =
+    period.mode === 'day' || period.mode === 'month' || period.mode === 'year'
+      ? SHIFT_LABEL[period.mode]
+      : null
+  const label = periodLabel(period, today)
+  const narrowed = searching || chips.length > 0 || kind !== 'all'
 
   return (
     <TabScreen title="Movimientos">
@@ -125,51 +143,85 @@ export function Movimientos() {
         </Button>
       </div>
 
-      <div className="mt-3 flex items-center justify-between gap-2">
-        <button
-          type="button"
-          aria-label="Mes anterior"
-          disabled={filters.month === null || monthLocked}
-          onClick={() =>
-            filters.month && patch({ month: shiftMonth(filters.month, -1) })
-          }
-          className={navBtn}
-        >
-          ‹
-        </button>
-        <p
-          aria-live="polite"
-          className={`min-w-0 flex-1 truncate text-center font-semibold ${monthLocked ? 'text-texto-suave' : ''}`}
-        >
-          {filters.month === null
-            ? 'Todo el historial'
-            : formatMonth(filters.month)}
-        </p>
-        <button
-          type="button"
-          aria-label="Mes siguiente"
-          disabled={filters.month === null || monthLocked}
-          onClick={() =>
-            filters.month && patch({ month: shiftMonth(filters.month, 1) })
-          }
-          className={navBtn}
-        >
-          ›
-        </button>
+      <div className="mt-3">
+        <Segmented<EntryKind | 'all'>
+          label="Tipo de movimiento"
+          options={KINDS}
+          value={kind}
+          onChange={setKind}
+        />
       </div>
-      <div className="flex flex-wrap items-center justify-center gap-2">
+
+      <div
+        role="group"
+        aria-label="Fechas"
+        className="mt-2 flex justify-between gap-1"
+      >
+        {MODES.map((m) => (
+          <button
+            key={m.value}
+            type="button"
+            aria-pressed={period.mode === m.value}
+            disabled={searching}
+            onClick={() =>
+              m.value === 'range'
+                ? setPicking('range')
+                : setPeriod(changeMode(period, m.value, today))
+            }
+            className="min-h-11 flex-auto cursor-pointer rounded-full bg-superficie-2 px-2.5 text-sm font-medium text-texto disabled:cursor-not-allowed disabled:opacity-40 aria-pressed:bg-cobalto aria-pressed:font-semibold aria-pressed:text-sobre-cobalto"
+          >
+            {m.label}
+          </button>
+        ))}
+      </div>
+
+      <div className="mt-1 flex min-h-11 items-center justify-between gap-2">
         {searching ? (
-          <p className="text-sm text-texto-suave">
+          <p className="flex-1 text-center text-sm text-texto-suave">
             Buscando en todo el historial
           </p>
         ) : (
-          <Chip
-            label="Todo el historial"
-            selected={filters.month === null}
-            onClick={() =>
-              patch({ month: filters.month === null ? monthKey(today) : null })
-            }
-          />
+          <>
+            {shiftable && (
+              <button
+                type="button"
+                aria-label={shiftable.prev}
+                onClick={() => setPeriod(shiftPeriod(period, -1))}
+                className={navBtn}
+              >
+                ‹
+              </button>
+            )}
+            {period.mode === 'day' || period.mode === 'range' ? (
+              <button
+                type="button"
+                aria-label={`Cambiar fecha: ${label}`}
+                onClick={() =>
+                  setPicking(period.mode === 'day' ? 'day' : 'range')
+                }
+                className="min-h-11 min-w-0 flex-1 cursor-pointer truncate rounded-full text-center font-semibold underline decoration-texto-suave decoration-dotted underline-offset-4 hover:bg-superficie-2"
+              >
+                {label}
+              </button>
+            ) : (
+              <p
+                aria-live="polite"
+                className="min-w-0 flex-1 truncate text-center font-semibold"
+              >
+                {label}
+              </p>
+            )}
+            {shiftable && (
+              <button
+                type="button"
+                aria-label={shiftable.next}
+                onClick={() => setPeriod(shiftPeriod(period, 1))}
+                className={navBtn}
+              >
+                ›
+              </button>
+            )}
+          </>
         )}
       </div>
 
@@ -181,7 +233,7 @@ export function Movimientos() {
         </div>
       )}
 
-      {finance && filtered.length > 0 && (
+      {finance && filtered.length > 0 && kind !== 'transfer' && (
         <p className="mt-4 flex flex-wrap gap-x-4 gap-y-1 text-sm text-texto-suave">
           <span>
             Gastos{' '}
@@ -208,12 +260,12 @@ export function Movimientos() {
         (filtered.length === 0 ? (
           <EmptyState
             title={
-              searching || chips.length > 0
+              narrowed
                 ? 'Nada coincide con tu búsqueda'
-                : 'Aún no hay movimientos este mes'
+                : EMPTY_TITLE[period.mode]
             }
             text={
-              searching || chips.length > 0
+              narrowed
                 ? 'Prueba con otra palabra o quita algún filtro.'
                 : 'Aquí verás cada gasto e ingreso que registres, del más reciente al más antiguo.'
             }
@@ -266,6 +318,16 @@ export function Movimientos() {
           categories={finance.categories.filter((c) => !c.archived)}
         />
       )}
+      <DateSheet
+        picking={picking}
+        onClose={() => setPicking(null)}
+        period={period}
+        today={today}
+        onApply={(next) => {
+          setPeriod(next)
+          setPicking(null)
+        }}
+      />
       <TransactionSheet
         open={editing?.type === 'transaction'}
         onClose={() => setEditing(null)}

@@ -1,17 +1,10 @@
 import type { Account, Category } from '@/db/schema'
 import type { IconName } from '@/domain/catalog'
-import type { EntryKind, FeedFilters } from '@/domain/search'
+import type { FeedFilters } from '@/domain/search'
 import { AppIcon } from '@/ui/AppIcon'
-import { DateField } from '@/features/forms/pickers'
 import { Button } from '@/ui/Button'
 import { Chip } from '@/ui/Chip'
 import { Sheet } from '@/ui/Sheet'
-
-const KINDS: { value: EntryKind; label: string }[] = [
-  { value: 'expense', label: 'Gasto' },
-  { value: 'income', label: 'Ingreso' },
-  { value: 'transfer', label: 'Transferencia' },
-]
 
 function toggle<T>(list: T[], item: T): T[] {
   return list.includes(item) ? list.filter((x) => x !== item) : [...list, item]
@@ -51,28 +44,8 @@ export function FiltersSheet({
   accounts,
   categories,
 }: FiltersSheetProps) {
-  const range = filters.range ?? { from: '', to: '' }
-  function setRange(next: { from: string; to: string }) {
-    onChange({
-      ...filters,
-      range: next.from === '' && next.to === '' ? null : next,
-    })
-  }
-
   return (
     <Sheet open={open} onClose={onClose} title="Filtros">
-      <Group label="Tipo">
-        {KINDS.map((k) => (
-          <Chip
-            key={k.value}
-            label={k.label}
-            selected={filters.kinds.includes(k.value)}
-            onClick={() =>
-              onChange({ ...filters, kinds: toggle(filters.kinds, k.value) })
-            }
-          />
-        ))}
-      </Group>
       <Group label="Cuentas">
         {accounts.map((a) => (
           <Chip
@@ -117,18 +90,6 @@ export function FiltersSheet({
           />
         ))}
       </Group>
-      <div className="mt-5 grid grid-cols-2 gap-3">
-        <DateField
-          label="Desde"
-          value={range.from}
-          onChange={(from) => setRange({ ...range, from })}
-        />
-        <DateField
-          label="Hasta"
-          value={range.to}
-          onChange={(to) => setRange({ ...range, to })}
-        />
-      </div>
       <div className="mt-6 flex gap-2">
         <Button variant="secundaria" className="flex-1" onClick={onClear}>
           Limpiar
