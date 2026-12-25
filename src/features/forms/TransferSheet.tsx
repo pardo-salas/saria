@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import { useFinance, useToday } from '../../db/queries'
 import { repo } from '../../db/repo'
 import type { Transfer } from '../../db/schema'
+import { topTransferDestinations } from '../../domain/usage'
 import { validateTransfer } from '../../domain/validate'
 import { AmountInput } from '../../ui/AmountInput'
 import { Button } from '../../ui/Button'
@@ -45,6 +46,12 @@ export function TransferFields({
     value.from_account_id,
     value.to_account_id,
   ])
+  // De: solo débito a la vista; A: las que más reciben. El resto, tras «Más».
+  const debitIds = accounts.filter((a) => a.type === 'debit').map((a) => a.id)
+  const topTo = topTransferDestinations(finance?.transfers ?? [])
+  const rank = (id: string) =>
+    topTo.includes(id) ? topTo.indexOf(id) : topTo.length
+  const toAccounts = [...accounts].sort((a, b) => rank(a.id) - rank(b.id))
   const set = (patch: Partial<TransferValue>) =>
     onChange({ ...value, ...patch })
   return (
@@ -61,12 +68,14 @@ export function TransferFields({
         label="De"
         accounts={accounts}
         value={value.from_account_id}
+        featuredIds={debitIds}
         onChange={(from_account_id) => set({ from_account_id })}
         error={errors.from_account_id}
       />
       <AccountPicker
         label="A"
-        accounts={accounts}
+        accounts={toAccounts}
+        featuredIds={topTo}
         value={value.to_account_id}
         onChange={(to_account_id) => set({ to_account_id })}
         error={errors.to_account_id}

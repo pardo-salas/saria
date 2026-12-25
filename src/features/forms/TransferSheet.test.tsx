@@ -23,6 +23,35 @@ const pick = async (
 }
 
 describe('TransferSheet', () => {
+  it('De muestra solo débito; A, las que más reciben; el resto tras «Más»', async () => {
+    await db.accounts.bulkPut([
+      acct({ id: 'a3', name: 'Cartera', type: 'cash', position: 2 }),
+      acct({ id: 'a4', name: 'Ahorro', type: 'investment', position: 3 }),
+    ])
+    await db.transfers.put(
+      xfer({ id: 't1', from_account_id: 'a1', to_account_id: 'a4' }),
+    )
+    const user = userEvent.setup()
+    render(
+      <Providers>
+        <TransferSheet open onClose={() => {}} />
+      </Providers>,
+    )
+    const de = await screen.findByRole('radiogroup', { name: 'De' })
+    await within(de).findByRole('radio', { name: 'Débito' })
+    expect(within(de).queryByRole('radio', { name: 'Cartera' })).toBeNull()
+    await user.click(within(de).getByRole('button', { name: 'Más' }))
+    expect(
+      within(de).getByRole('radio', { name: 'Cartera' }),
+    ).toBeInTheDocument()
+
+    const a = screen.getByRole('radiogroup', { name: 'A' })
+    await waitFor(() =>
+      expect(within(a).queryByRole('radio', { name: 'Efectivo' })).toBeNull(),
+    )
+    expect(within(a).getByRole('radio', { name: 'Ahorro' })).toBeInTheDocument()
+  })
+
   it('De igual a A muestra "Elige dos cuentas distintas"', async () => {
     const user = userEvent.setup()
     render(

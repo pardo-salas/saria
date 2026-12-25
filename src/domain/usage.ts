@@ -41,3 +41,21 @@ export function isCategoryInUse(id: string, txs: Transaction[]): boolean {
 export function nextPosition(rows: { position: number }[]): number {
   return rows.length === 0 ? 0 : Math.max(...rows.map((r) => r.position)) + 1
 }
+
+/**
+ * Cuentas que más transferencias han recibido, de más a menos (hasta `limit`).
+ * Solo cuenta las que han recibido al menos una.
+ */
+export function topTransferDestinations(
+  transfers: Transfer[],
+  limit = 3,
+): string[] {
+  const counts = new Map<string, number>()
+  for (const t of transfers) {
+    counts.set(t.to_account_id, (counts.get(t.to_account_id) ?? 0) + 1)
+  }
+  return [...counts.entries()]
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, limit)
+    .map(([id]) => id)
+}

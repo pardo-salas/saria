@@ -36,12 +36,15 @@ function RadioChips({
   value,
   onChange,
   error,
+  extra,
 }: {
   label: string
   options: Option[]
   value: string | null
   onChange(value: string): void
   error?: string
+  /** Se pinta al final de las fichas (p. ej. el botón «Más»). */
+  extra?: ReactNode
 }) {
   const name = useId()
   const errorId = `${name}-error`
@@ -74,6 +77,7 @@ function RadioChips({
             <span className="truncate">{o.label}</span>
           </label>
         ))}
+        {extra}
       </div>
       <FieldError id={errorId} message={error} />
     </div>
@@ -149,6 +153,7 @@ export function AccountPicker({
   onChange,
   error,
   showFunds = true,
+  featuredIds,
 }: {
   label?: string
   accounts: Account[]
@@ -157,15 +162,42 @@ export function AccountPicker({
   error?: string
   /** Muestra bajo las fichas cuánto tiene la cuenta elegida. */
   showFunds?: boolean
+  /**
+   * Cuentas que se ven de entrada; las demás quedan tras «Más». Sin valor, o
+   * si ninguna de estas existe, se ven todas.
+   */
+  featuredIds?: string[]
 }) {
+  const [expanded, setExpanded] = useState(false)
+  const featured = featuredIds
+    ? accounts.filter((a) => featuredIds.includes(a.id))
+    : []
+  const collapsible = featured.length > 0 && featured.length < accounts.length
+  const visible =
+    !collapsible || expanded
+      ? accounts
+      : accounts.filter((a) => featuredIds!.includes(a.id) || a.id === value)
   return (
     <div>
       <AccountChips
         label={label}
-        accounts={accounts}
+        accounts={visible}
         value={value}
         onChange={onChange}
         error={error}
+        extra={
+          collapsible && (
+            <button
+              type="button"
+              aria-expanded={expanded}
+              onClick={() => setExpanded((e) => !e)}
+              className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-full border border-dashed border-borde px-4 text-sm font-medium text-texto-suave outline-foco focus-visible:outline-2 focus-visible:outline-offset-2"
+            >
+              <span aria-hidden="true">{expanded ? '−' : '+'}</span>
+              {expanded ? 'Menos' : 'Más'}
+            </button>
+          )
+        }
       />
       {showFunds && <AccountFunds accountId={value} />}
     </div>
@@ -178,12 +210,14 @@ function AccountChips({
   value,
   onChange,
   error,
+  extra,
 }: {
   label: string
   accounts: Account[]
   value: string | null
   onChange(id: string): void
   error?: string
+  extra?: ReactNode
 }) {
   return (
     <RadioChips
@@ -191,6 +225,7 @@ function AccountChips({
       value={value}
       onChange={onChange}
       error={error}
+      extra={extra}
       options={accounts.map((a) => ({
         value: a.id,
         label: a.name,
