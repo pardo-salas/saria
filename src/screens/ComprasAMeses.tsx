@@ -6,7 +6,7 @@ import { formatShortDate, monthKey } from '@/domain/dates'
 import {
   type CardInstallmentsGroup,
   groupInstallmentsByCard,
-  monthlyCommitmentCents,
+  monthlyCommitmentSplit,
   planCutDay,
   planProgress,
 } from '@/domain/installments'
@@ -17,13 +17,22 @@ import { Button } from '@/ui/Button'
 import { EmptyState } from '@/ui/EmptyState'
 import { TabScreen } from './TabScreen'
 
-function Total({ label, cents }: { label: string; cents: number }) {
+function Total({
+  label,
+  cents,
+  note,
+}: {
+  label: string
+  cents: number
+  note?: string
+}) {
   return (
     <div className="rounded-tarjeta bg-superficie p-4">
       <p className="text-etiqueta text-texto-suave">{label}</p>
       <p className="mt-1 text-lg font-semibold [overflow-wrap:anywhere] cifras">
         {formatCents(cents)}
       </p>
+      {note && <p className="mt-0.5 text-sm text-texto-suave cifras">{note}</p>}
     </div>
   )
 }
@@ -124,7 +133,7 @@ export function ComprasAMeses() {
       (a.nextChargeDate ?? '9999').localeCompare(b.nextChargeDate ?? '9999') ||
       a.plan.concept.localeCompare(b.plan.concept),
   )
-  const commitment = monthlyCommitmentCents(
+  const commitment = monthlyCommitmentSplit(
     plans ?? [],
     txs,
     monthKey(today),
@@ -147,7 +156,15 @@ export function ComprasAMeses() {
       </Link>
       {plans && rows.length > 0 && (
         <div className="mb-4 grid grid-cols-2 gap-3">
-          <Total label="Compromiso mensual" cents={commitment} />
+          <Total
+            label="Compromiso mensual"
+            cents={commitment.ownCents + commitment.lentCents}
+            note={
+              commitment.lentCents > 0
+                ? `Tuyo ${formatCents(commitment.ownCents)} · Prestado ${formatCents(commitment.lentCents)}`
+                : undefined
+            }
+          />
           <Total label="Total por pagar" cents={pending} />
         </div>
       )}
@@ -192,6 +209,10 @@ export function ComprasAMeses() {
                             {r.paid} / {r.plan.months}
                           </span>{' '}
                           · Termina {formatShortDate(r.endDate)}
+                          {r.plan.lent === true &&
+                            (r.plan.lent_to
+                              ? ` · Prestado a ${r.plan.lent_to}`
+                              : ' · Prestado')}
                           {!r.plan.active &&
                             (r.paid >= r.plan.months
                               ? ' · Terminada'

@@ -21,12 +21,12 @@ afterEach(async () => {
 const USER = 'user-1'
 
 describe('ensureCategoriesSeeded', () => {
-  it('crea 28 categorías y 28 entradas en outbox', async () => {
+  it('crea 29 categorías y 29 entradas en outbox', async () => {
     const db = await open()
     const repo = createRepo(db, () => USER)
     expect(await ensureCategoriesSeeded(db, repo, USER)).toBe(true)
-    expect(await db.categories.count()).toBe(28)
-    expect(await db.outbox.count()).toBe(28)
+    expect(await db.categories.count()).toBe(29)
+    expect(await db.outbox.count()).toBe(29)
   })
 
   it('guarda posición, color y límite esperados', async () => {
@@ -57,8 +57,8 @@ describe('ensureCategoriesSeeded', () => {
       ensureCategoriesSeeded(db, repo, USER),
     ])
     expect(results.filter(Boolean)).toHaveLength(1)
-    expect(await db.categories.count()).toBe(28)
-    expect(await db.outbox.count()).toBe(28)
+    expect(await db.categories.count()).toBe(29)
+    expect(await db.outbox.count()).toBe(29)
   })
 
   it('la segunda llamada devuelve false sin escribir', async () => {
@@ -66,8 +66,8 @@ describe('ensureCategoriesSeeded', () => {
     const repo = createRepo(db, () => USER)
     await ensureCategoriesSeeded(db, repo, USER)
     expect(await ensureCategoriesSeeded(db, repo, USER)).toBe(false)
-    expect(await db.categories.count()).toBe(28)
-    expect(await db.outbox.count()).toBe(28)
+    expect(await db.categories.count()).toBe(29)
+    expect(await db.outbox.count()).toBe(29)
   })
 
   it('con una categoría borrada previa devuelve false', async () => {

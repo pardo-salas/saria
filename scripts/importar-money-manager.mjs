@@ -141,6 +141,8 @@ export const COLUMNS = {
     'paid_months',
     'active',
     'category_id',
+    'lent',
+    'lent_to',
   ],
   settings: [
     'id',
@@ -210,6 +212,7 @@ const ICONO_CATEGORIA = {
   'income:Aguinaldo': 'pago',
   'income:Cashback': 'inversion',
   'income:Utilidades': 'otros',
+  'income:Reembolso': 'pago',
 }
 
 /** Paleta de src/domain/catalog.ts (cíclica). */

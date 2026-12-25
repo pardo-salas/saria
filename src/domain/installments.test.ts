@@ -3,6 +3,7 @@ import {
   chargeDate,
   groupInstallmentsByCard,
   monthlyCommitmentCents,
+  monthlyCommitmentSplit,
   pendingInstallmentsByAccount,
   planProgress,
 } from './installments'
@@ -27,6 +28,8 @@ function plan(over: Partial<InstallmentPlan>): InstallmentPlan {
     paid_months: 0,
     active: true,
     category_id: null,
+    lent: false,
+    lent_to: null,
     ...over,
   }
 }
@@ -166,6 +169,31 @@ describe('monthlyCommitmentCents', () => {
     expect(monthlyCommitmentCents(plans, [linked], '2026-11')).toBe(1100)
     // Septiembre: nadie tiene cargo (los cargos empiezan un mes después).
     expect(monthlyCommitmentCents(plans, [], '2026-09')).toBe(0)
+  })
+})
+
+describe('monthlyCommitmentSplit', () => {
+  it('separa lo tuyo de lo prestado', () => {
+    const plans = [
+      plan({ id: 'a', purchase_date: '2026-09-11', monthly_cents: 100 }),
+      plan({
+        id: 'b',
+        purchase_date: '2026-10-11',
+        monthly_cents: 200,
+        lent: true,
+      }),
+      plan({
+        id: 'c',
+        purchase_date: '2026-10-11',
+        monthly_cents: 400,
+        lent: true,
+        active: false,
+      }),
+    ]
+    expect(monthlyCommitmentSplit(plans, [], '2026-11')).toEqual({
+      ownCents: 100,
+      lentCents: 200,
+    })
   })
 })
 

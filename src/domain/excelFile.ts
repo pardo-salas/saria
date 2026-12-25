@@ -117,7 +117,11 @@ export function parseExcelFile(
     if (
       typeof raw.purchase_date !== 'string' ||
       !DATE_RE.test(raw.purchase_date) ||
-      typeof raw.active !== 'boolean'
+      typeof raw.active !== 'boolean' ||
+      (raw.lent !== undefined && typeof raw.lent !== 'boolean') ||
+      (raw.lent_to !== undefined &&
+        raw.lent_to !== null &&
+        typeof raw.lent_to !== 'string')
     )
       return fail('Hay una compra a meses con valores inválidos')
     const acc = raw.account_id
@@ -142,6 +146,12 @@ export function parseExcelFile(
       paid_months: raw.paid_months as number,
       active: raw.active,
       category_id: cat,
+      // Opcionales: un archivo sin ellas trae compras propias.
+      lent: raw.lent === true,
+      lent_to:
+        raw.lent === true && typeof raw.lent_to === 'string'
+          ? raw.lent_to
+          : null,
     })
   }
 

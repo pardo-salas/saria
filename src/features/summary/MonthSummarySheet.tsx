@@ -247,7 +247,9 @@ export function MonthSummarySheet({
       <p className="mt-3 text-sm text-texto-suave">
         Los gastos fijos y las compras a meses se descuentan completos del
         sueldo, aunque aún no se paguen. Los ingresos de la categoría Salario no
-        se suman aparte; ya cuentan en el sueldo.
+        se suman aparte; ya cuentan en el sueldo. Las compras a meses marcadas
+        como crédito prestado y los ingresos de la categoría Reembolso no
+        cuentan.
       </p>
     </Sheet>
   )

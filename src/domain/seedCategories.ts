@@ -24,7 +24,7 @@ const i = (name: string, icon: IconName): SeedCategory => ({
   monthly_limit_cents: null,
 })
 
-/** Categorías iniciales: 20 de gasto y 8 de ingreso. */
+/** Categorías iniciales: 20 de gasto y 9 de ingreso. */
 export const SEED_CATEGORIES: readonly SeedCategory[] = [
   e('Transporte', 'transporte'),
   e('Comida', 'cafe'),
@@ -54,6 +54,7 @@ export const SEED_CATEGORIES: readonly SeedCategory[] = [
   i('Aguinaldo', 'pago'),
   i('Cashback', 'inversion'),
   i('Utilidades', 'otros'),
+  i('Reembolso', 'pago'),
 ]
 
 /** ID determinista: el mismo usuario/tipo/nombre da siempre el mismo UUID. */

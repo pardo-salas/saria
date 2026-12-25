@@ -124,6 +124,10 @@ export interface InstallmentPlan extends SyncedRow {
   paid_months: number
   active: boolean
   category_id: string | null
+  /** Crédito prestado: no cuenta en el resumen del mes. Filas viejas pueden no traerlo. */
+  lent: boolean
+  /** A quién se le prestó; opcional. */
+  lent_to: string | null
 }
 
 /** Una fila por usuario; el repo fuerza `id === user_id`. */
@@ -250,6 +254,8 @@ const columnMaps: { [T in SyncedTableName]: ColumnMap<RowOf<T>> } = {
     paid_months: true,
     active: true,
     category_id: true,
+    lent: true,
+    lent_to: true,
   },
   settings: {
     ...common,

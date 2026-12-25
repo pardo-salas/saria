@@ -56,6 +56,12 @@ export function InstallmentDetail({
           label="Queda por pagar"
           value={formatCents(progress.remainingCents)}
         />
+        {plan.lent === true && (
+          <Row
+            label="Crédito prestado"
+            value={plan.lent_to ? `A ${plan.lent_to}` : 'Sí'}
+          />
+        )}
         <Row label="Fecha final" value={formatShortDate(progress.endDate)} />
         <Row
           label="Estado"
