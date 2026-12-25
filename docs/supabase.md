@@ -28,6 +28,15 @@ Antes de publicar la Fase 4, aplica la segunda migración (agrega la categoría 
 3. Presiona **Run**. Debe terminar sin errores.
 4. En **Table Editor**, `installment_plans` debe mostrar la columna `category_id`.
 
+### Aplicar 0003 (crédito prestado)
+
+Antes de publicar el crédito prestado, aplica la tercera migración (marca compras a meses como prestadas):
+
+1. En **SQL Editor**, crea una consulta nueva.
+2. Copia todo el contenido de `supabase/migrations/0003_installment_lent.sql` y pégalo.
+3. Presiona **Run**. Debe terminar sin errores.
+4. En **Table Editor**, `installment_plans` debe mostrar las columnas `lent` y `lent_to`.
+
 ## 3. Desactivar el registro de usuarios
 
 1. Ve a **Authentication → Providers → Email**.

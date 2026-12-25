@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest'
 import { SEED_CATEGORIES, seedCategoryId } from './seedCategories'
 
 describe('SEED_CATEGORIES', () => {
-  it('tiene 20 de gasto y 8 de ingreso', () => {
+  it('tiene 20 de gasto y 9 de ingreso', () => {
     expect(SEED_CATEGORIES.filter((c) => c.kind === 'expense')).toHaveLength(20)
-    expect(SEED_CATEGORIES.filter((c) => c.kind === 'income')).toHaveLength(8)
+    expect(SEED_CATEGORIES.filter((c) => c.kind === 'income')).toHaveLength(9)
   })
 
   it('no repite nombres dentro de un tipo', () => {

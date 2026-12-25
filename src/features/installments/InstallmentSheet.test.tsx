@@ -25,6 +25,8 @@ const casa: InstallmentPlan = {
   paid_months: 2,
   active: false,
   category_id: null,
+  lent: false,
+  lent_to: null,
 }
 
 describe('InstallmentSheet', () => {
@@ -49,5 +51,26 @@ describe('InstallmentSheet', () => {
       ),
     )
     expect((await db.installment_plans.get('casa'))?.active).toBe(false)
+  })
+
+  it('marca una compra como crédito prestado con a quién', async () => {
+    await db.installment_plans.put(casa)
+    const user = userEvent.setup()
+    render(
+      <Providers>
+        <InstallmentSheet open onClose={() => {}} plan={casa} />
+      </Providers>,
+    )
+    await user.click(
+      await screen.findByRole('checkbox', { name: /Crédito prestado/ }),
+    )
+    await user.type(screen.getByLabelText(/¿A quién\?/), '  Ana ')
+    await user.click(screen.getByRole('button', { name: 'Guardar' }))
+    await waitFor(async () =>
+      expect(await db.installment_plans.get('casa')).toMatchObject({
+        lent: true,
+        lent_to: 'Ana',
+      }),
+    )
   })
 })

@@ -24,6 +24,8 @@ const moto: InstallmentPlan = {
   paid_months: 14,
   active: true,
   category_id: null,
+  lent: false,
+  lent_to: null,
 }
 
 describe('InstallmentDetail', () => {

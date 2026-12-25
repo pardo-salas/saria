@@ -80,6 +80,8 @@ function InstallmentForm({
   const [paused, setPaused] = useState(
     plan ? !plan.active && plan.paid_months < plan.months : false,
   )
+  const [lent, setLent] = useState(plan?.lent === true)
+  const [lentTo, setLentTo] = useState(plan?.lent_to ?? '')
   const [errors, setErrors] = useState<Errors>({})
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -146,6 +148,8 @@ function InstallmentForm({
           monthly_cents: monthlyShown!,
           paid_months: paidN!,
           active: !paused && paidN! < monthsN!,
+          lent,
+          lent_to: lent && lentTo.trim() !== '' ? lentTo.trim() : null,
         })
       },
       plan ? 'Compra guardada' : 'Compra creada',
@@ -232,6 +236,29 @@ function InstallmentForm({
           </span>
         </span>
       </label>
+      <label className="flex min-h-11 cursor-pointer items-start gap-3">
+        <input
+          type="checkbox"
+          checked={lent}
+          onChange={(e) => setLent(e.target.checked)}
+          className="mt-3 size-5 accent-cobalto"
+        />
+        <span className="py-2">
+          Crédito prestado
+          <span className="block text-sm text-texto-suave">
+            La pagó otra persona con tu tarjeta: no cuenta como gasto tuyo
+          </span>
+        </span>
+      </label>
+      {lent && (
+        <TextField
+          label="¿A quién? (opcional)"
+          value={lentTo}
+          onChange={(e) => setLentTo(e.target.value)}
+          autoComplete="off"
+          maxLength={40}
+        />
+      )}
       {confirmDelete ? (
         <ConfirmStep
           message="¿Borrar esta compra? Los movimientos ya creados se conservan."

@@ -121,6 +121,25 @@ export function commitmentChargeInMonth(
   return null
 }
 
+/** Compromiso del mes separado en lo tuyo y lo prestado (`lent`). */
+export function monthlyCommitmentSplit(
+  plans: InstallmentPlan[],
+  txs: Transaction[],
+  month: string,
+  accounts?: ReadonlyMap<string, Account>,
+): { ownCents: number; lentCents: number } {
+  const out = { ownCents: 0, lentCents: 0 }
+  for (const p of plans) {
+    if (
+      commitmentChargeInMonth(p, txs, month, planCutDay(p, accounts)) === null
+    )
+      continue
+    if (p.lent === true) out.lentCents += p.monthly_cents
+    else out.ownCents += p.monthly_cents
+  }
+  return out
+}
+
 /** Σ `monthly_cents` de los planes vivos (activos o ya terminados) con un cargo en `month` (YYYY-MM). */
 export function monthlyCommitmentCents(
   plans: InstallmentPlan[],

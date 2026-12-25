@@ -52,4 +52,26 @@ describe('parseExcelFile', () => {
       ).ok,
     ).toBe(false)
   })
+
+  it('crédito prestado: opcional y validado', () => {
+    const r = parseExcelFile(make(), lookups)
+    expect(r.ok && r.file.plans[0]).toMatchObject({
+      lent: false,
+      lent_to: null,
+    })
+    const lent = parseExcelFile(
+      make({ installment_plans: [{ ...plan, lent: true, lent_to: 'Ana' }] }),
+      lookups,
+    )
+    expect(lent.ok && lent.file.plans[0]).toMatchObject({
+      lent: true,
+      lent_to: 'Ana',
+    })
+    expect(
+      parseExcelFile(
+        make({ installment_plans: [{ ...plan, lent: 'sí' }] }),
+        lookups,
+      ).ok,
+    ).toBe(false)
+  })
 })

@@ -38,7 +38,7 @@ export interface CommitmentItem {
 }
 
 export interface MonthSummary {
-  /** Ingresos del mes fuera de la categoría Salario (ya contada en el sueldo). */
+  /** Ingresos del mes fuera de Salario (ya contado en el sueldo) y Reembolso. */
   extraIncomeCents: number
   fixedCents: number
   commitmentsCents: number
@@ -57,6 +57,8 @@ const byCentsDesc =
   <T extends { cents: number }>(name: (x: T) => string) =>
   (a: T, b: T) =>
     b.cents - a.cents || name(a).localeCompare(name(b), 'es')
+
+const NOT_EXTRA_INCOME = new Set(['salario', 'reembolso'])
 
 // Tope por pago (uno diario da ~31 ocurrencias en un mes).
 const MAX_OCURRENCIAS = 62
@@ -116,6 +118,7 @@ export function monthSummary(input: {
 
   const commitmentItems: CommitmentItem[] = []
   for (const p of plans) {
+    if (p.lent === true) continue
     const n = commitmentChargeInMonth(p, txs, month, planCutDay(p, accounts))
     if (n === null) continue
     commitmentItems.push({
@@ -135,9 +138,10 @@ export function monthSummary(input: {
       t.installment_plan_id === null,
   )
 
+  // Salario ya está en el sueldo; Reembolso es dinero de compras prestadas.
   const salaryIds = new Set(
     categories
-      .filter((c) => normalizeText(c.name) === 'salario')
+      .filter((c) => NOT_EXTRA_INCOME.has(normalizeText(c.name)))
       .map((c) => c.id),
   )
   const extraTxs = monthTxs.filter(

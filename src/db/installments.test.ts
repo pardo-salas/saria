@@ -28,6 +28,8 @@ const base = {
   paid_months: 0,
   active: true,
   category_id: 'cat-1',
+  lent: false,
+  lent_to: null,
 }
 
 describe('runInstallments', () => {

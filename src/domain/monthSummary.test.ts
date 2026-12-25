@@ -61,6 +61,8 @@ const plan: InstallmentPlan = {
   paid_months: 0,
   active: true,
   category_id: null,
+  lent: false,
+  lent_to: null,
 }
 
 describe('monthSummary', () => {
@@ -252,6 +254,7 @@ describe('monthSummary', () => {
     }
     const interes = { ...base, id: 'ci', name: 'Interés', color: '#0f0' }
     const salario = { ...base, id: 'cs', name: 'SALÁRIO', color: null }
+    const reembolso = { ...base, id: 'cr', name: 'REEMBOLSO', color: null }
     const inc = (over: Partial<Transaction>) => tx({ kind: 'income', ...over })
     const r = monthSummary({
       salaryCents: 2_000_000,
@@ -274,9 +277,10 @@ describe('monthSummary', () => {
           amount_cents: 3000,
         }),
         tx({ id: '6', amount_cents: 2000 }),
+        inc({ id: '7', category_id: 'cr', amount_cents: 40000 }),
       ],
       month: '2026-11',
-      categories: [interes, salario],
+      categories: [interes, salario, reembolso],
     })
     expect(r.extraIncomeCents).toBe(6000)
     expect(r.extraIncomeByCategory).toEqual([
@@ -285,5 +289,39 @@ describe('monthSummary', () => {
     ])
     expect(r.availableCents).toBe(2_000_000 + 6000 - 100000)
     expect(r.leftCents).toBe(2_000_000 + 6000 - 100000 - 2000)
+  })
+
+  it('las compras prestadas no cuentan en el resumen', () => {
+    const prestada = {
+      ...plan,
+      id: 'p2',
+      concept: 'Tele de Ana',
+      lent: true,
+      lent_to: 'Ana',
+    }
+    // Una fila local de antes de la migración no trae `lent`.
+    const vieja = { ...plan, id: 'p3', concept: 'Vieja' } as Partial<
+      typeof plan
+    >
+    delete vieja.lent
+    const r = monthSummary({
+      salaryCents: 2_000_000,
+      recurring: [],
+      plans: [plan, prestada, vieja as typeof plan],
+      txs: [
+        tx({
+          id: '1',
+          installment_plan_id: 'p2',
+          amount_cents: 200000,
+          date: '2026-11-11',
+        }),
+      ],
+      month: '2026-11',
+      categories: [],
+    })
+    expect(r.commitmentItems.map((i) => i.id).sort()).toEqual(['p1', 'p3'])
+    expect(r.commitmentsCents).toBe(400000)
+    expect(r.spentOutsideCents).toBe(0)
+    expect(r.leftCents).toBe(1_600_000)
   })
 })

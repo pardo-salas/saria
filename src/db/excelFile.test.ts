@@ -42,6 +42,8 @@ const file: ExcelFile = {
       paid_months: 2,
       active: true,
       category_id: null,
+      lent: false,
+      lent_to: null,
     },
   ],
   accountUpdates: [{ id: ACC, credit_limit_cents: 500000, statement_day: 7 }],
