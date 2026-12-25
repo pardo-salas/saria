@@ -72,6 +72,7 @@ export function TransferFields({
         error={errors.to_account_id}
       />
       <DateField
+        quick
         value={value.date}
         onChange={(date) => set({ date })}
         error={errors.date}

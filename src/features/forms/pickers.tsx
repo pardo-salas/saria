@@ -1,6 +1,8 @@
-import { useEffect, useId, useRef } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
-import { useFinance, usePendingInstallments } from '../../db/queries'
+import { flushSync } from 'react-dom'
+import { useFinance, usePendingInstallments, useToday } from '../../db/queries'
+import { addDays } from '../../domain/dates'
 import type { Account, Category } from '../../db/schema'
 import { creditUse } from '../../domain/cards'
 import { ICON_NAMES, PALETTE, type IconName } from '../../domain/catalog'
@@ -241,31 +243,106 @@ export function DateField({
   value,
   onChange,
   error,
+  quick = false,
 }: {
   label?: string
   value: string
   onChange(date: string): void
   error?: string
+  /** Muestra fichas de Hoy, Ayer, Antier y Otra fecha. */
+  quick?: boolean
 }) {
   const id = useId()
+  const labelId = `${id}-label`
   const errorId = `${id}-error`
+  const today = useToday()
+  const [custom, setCustom] = useState(false)
+  const inputRef = useRef<HTMLInputElement>(null)
+
+  const picks = quick
+    ? [
+        { label: 'Hoy', date: today },
+        { label: 'Ayer', date: addDays(today, -1) },
+        { label: 'Antier', date: addDays(today, -2) },
+      ]
+    : []
+  const isPick = !custom && picks.some((p) => p.date === value)
+  const showInput = !quick || !isPick
+
+  // Al elegir "Otra fecha", muestra el campo y abre el calendario del
+  // navegador dentro del mismo gesto del usuario.
+  const chooseOther = () => {
+    flushSync(() => setCustom(true))
+    const input = inputRef.current
+    if (!input) return
+    input.focus()
+    try {
+      input.showPicker?.()
+    } catch {
+      // Sin soporte: basta con el foco.
+    }
+  }
+
+  const chip =
+    'inline-flex min-h-11 cursor-pointer items-center rounded-full bg-superficie-2 px-4 text-sm font-medium text-texto has-checked:bg-cobalto has-checked:font-semibold has-checked:text-sobre-cobalto has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-foco'
+
   return (
     <div>
-      <label htmlFor={id} className="text-etiqueta text-texto-suave">
+      <label
+        id={labelId}
+        htmlFor={id}
+        className="text-etiqueta text-texto-suave"
+      >
         {label}
       </label>
-      <input
-        id={id}
-        type="date"
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        aria-invalid={error ? true : undefined}
-        aria-describedby={error ? errorId : undefined}
-        className={[
-          'mt-1.5 block min-h-12 w-full rounded-boton bg-superficie-2 px-4 text-base text-texto cifras',
-          error ? 'ring-2 ring-gasto' : '',
-        ].join(' ')}
-      />
+      {quick && (
+        <div
+          role="radiogroup"
+          aria-labelledby={labelId}
+          className="mt-1.5 flex flex-wrap gap-2"
+        >
+          {picks.map((p) => (
+            <label key={p.label} className={chip}>
+              <input
+                type="radio"
+                name={`${id}-quick`}
+                checked={isPick && p.date === value}
+                onChange={() => {
+                  setCustom(false)
+                  onChange(p.date)
+                }}
+                className="sr-only"
+              />
+              {p.label}
+            </label>
+          ))}
+          <label className={chip}>
+            <input
+              type="radio"
+              name={`${id}-quick`}
+              checked={!isPick}
+              onChange={chooseOther}
+              className="sr-only"
+            />
+            Otra fecha
+          </label>
+        </div>
+      )}
+      {showInput && (
+        <input
+          ref={inputRef}
+          id={id}
+          type="date"
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error ? errorId : undefined}
+          className={[
+            'mt-1.5 block min-h-12 w-full rounded-boton bg-superficie-2 px-4 text-base text-texto cifras',
+            error ? 'ring-2 ring-gasto' : '',
+          ].join(' ')}
+        />
+      )}
       <FieldError id={errorId} message={error} />
     </div>
   )
