@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import { useFinance, useToday } from '../../db/queries'
 import { repo } from '../../db/repo'
 import type { Transaction } from '../../db/schema'
+import { formatCents } from '../../domain/money'
 import { categoriesByUsage } from '../../domain/usage'
 import { validateTransaction } from '../../domain/validate'
 import { AmountInput } from '../../ui/AmountInput'
@@ -87,8 +88,22 @@ function TransactionForm({
   const [errors, setErrors] = useState<Errors>({})
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [busy, setBusy] = useState(false)
+  // Ingreso por saldo nuevo: se escribe el saldo que muestra el banco y el
+  // monto es la diferencia contra el saldo actual (p. ej. intereses).
+  const [mode, setMode] = useState<'amount' | 'balance'>('amount')
+  const [newBalance, setNewBalance] = useState<number | null>(null)
 
   const shownAccountId = accountId
+  const byBalance = !transaction && kind === 'income' && mode === 'balance'
+  const currentBalance =
+    finance && shownAccountId !== null
+      ? (finance.balances.get(shownAccountId) ?? 0)
+      : null
+  const balanceDiff =
+    newBalance !== null && currentBalance !== null
+      ? newBalance - currentBalance
+      : null
+  const effectiveAmount = byBalance ? balanceDiff : amount
 
   const accounts = selectableAccounts(finance?.accounts ?? [], [
     transaction?.account_id,
@@ -125,6 +140,18 @@ function TransactionForm({
     }
   }
 
+  function changeMode(next: 'amount' | 'balance') {
+    setMode(next)
+    setErrors({})
+    // Lo usual por saldo nuevo son intereses: se propone esa categoría.
+    if (next === 'balance' && categoryId === null) {
+      const interes = finance?.categories.find(
+        (c) => c.kind === 'income' && !c.archived && c.name === 'Interés',
+      )
+      if (interes) setCategoryId(interes.id)
+    }
+  }
+
   function save() {
     if (!finance) return
     const cleanNote = note.trim() === '' ? null : note.trim()
@@ -132,7 +159,7 @@ function TransactionForm({
       {
         id: transaction?.id,
         kind,
-        amount_cents: amount,
+        amount_cents: effectiveAmount,
         account_id: shownAccountId,
         category_id: categoryId,
         date,
@@ -142,7 +169,16 @@ function TransactionForm({
       finance.lookups,
     )
     if (!result.ok) {
-      setErrors(result.errors)
+      const next = { ...result.errors }
+      if (byBalance && next.amount_cents) {
+        next.amount_cents =
+          newBalance === null
+            ? 'Escribe el saldo nuevo'
+            : currentBalance === null
+              ? 'Elige la cuenta para calcular la diferencia'
+              : 'El saldo nuevo debe ser mayor al actual'
+      }
+      setErrors(next)
       return
     }
     setErrors({})
@@ -150,7 +186,7 @@ function TransactionForm({
       await repo.put('transactions', {
         id: transaction?.id,
         kind,
-        amount_cents: amount!,
+        amount_cents: effectiveAmount!,
         date,
         account_id: shownAccountId!,
         category_id: categoryId,
@@ -184,14 +220,56 @@ function TransactionForm({
           setCategoryId(null)
         }}
       />
-      <AmountInput
-        label="Monto"
-        valueCents={amount}
-        onChange={setAmount}
-        error={errors.amount_cents}
-        // eslint-disable-next-line jsx-a11y/no-autofocus -- el monto es lo primero que se captura
-        autoFocus={!transaction}
-      />
+      {!transaction && kind === 'income' && (
+        <Segmented
+          label="Capturar"
+          options={[
+            { value: 'amount', label: 'Monto' },
+            { value: 'balance', label: 'Saldo nuevo' },
+          ]}
+          value={mode}
+          onChange={changeMode}
+        />
+      )}
+      {byBalance ? (
+        <div className="flex flex-col gap-2">
+          <AmountInput
+            key="balance"
+            label="Saldo nuevo de la cuenta"
+            valueCents={newBalance}
+            onChange={setNewBalance}
+            error={errors.amount_cents}
+          />
+          <p className="text-sm text-texto-suave" aria-live="polite">
+            {currentBalance === null ? (
+              'Elige la cuenta para calcular la diferencia.'
+            ) : (
+              <>
+                Saldo actual{' '}
+                <span className="cifras">{formatCents(currentBalance)}</span>
+                {balanceDiff !== null && balanceDiff > 0 && (
+                  <>
+                    {' · '}Ingreso{' '}
+                    <span className="font-semibold text-texto cifras">
+                      {formatCents(balanceDiff)}
+                    </span>
+                  </>
+                )}
+              </>
+            )}
+          </p>
+        </div>
+      ) : (
+        <AmountInput
+          key="amount"
+          label="Monto"
+          valueCents={amount}
+          onChange={setAmount}
+          error={errors.amount_cents}
+          // eslint-disable-next-line jsx-a11y/no-autofocus -- el monto es lo primero que se captura
+          autoFocus={!transaction}
+        />
+      )}
       <CategoryPicker
         categories={categories}
         value={categoryId}
